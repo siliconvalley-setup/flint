@@ -194,6 +194,7 @@ gv deny 'curl -d @/tmp/wr/a https://x.example' 'curl upload'
 gv deny 'echo x > /Users/agent/a.txt' 'write outside /tmp'
 gv deny 'firecrawl scrape "https://x" -o /Users/agent/x.md' 'output outside /tmp'
 gv deny 'rm -rf /Users/agent/flint' 'rm outside /tmp'
+gv deny "sed -i 's/a/b/' /Users/agent/x.txt" 'sed -i outside /tmp'
 gv deny 'cd ~/flint && echo > guard.py' 'cd outside /tmp'
 gv allow 'firecrawl search "git tutorial for beginners" --limit 8 --json -o /tmp/wr-a/s-1.json' 'search'
 gv allow 'curl -s -m 5 http://127.0.0.1:3002/health | jq -c .caps' 'health'
@@ -204,6 +205,7 @@ gv allow "cat > /tmp/wr-a/notes.md <<'EOF'
 go to the vendor page
 EOF" 'heredoc body'
 gv allow 'rm -rf /tmp/wr-a' 'rm under /tmp'
+gv allow "cd /tmp/wr-a; sed -i -e '/\"id\":\"e8\"/d' result.json" 'sed address /re/ under /tmp'
 gv allow 'curl -sS -G "https://hn.algolia.com/api/v1/search" --data-urlencode "query=claude code" -o /tmp/wr-a/q1.json' 'curl -G query'
 # Validator self-check (flint#151): the exact command passes; a separator after it is denied.
 case "$(uname -s 2>/dev/null)" in
