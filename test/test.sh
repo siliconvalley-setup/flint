@@ -1,6 +1,6 @@
 #!/bin/sh
 # flint test matrix — hook stdout contract + installer seam + character budgets
-# + mod suites + tokscan suite.
+# + mod suites + tokscan suite + web-research validator suite.
 # Run from the repo root: sh test/test.sh   Every step must print its ok tag.
 #
 # `[ ... ]; ck $?` is deliberate throughout the budget block: ck consumes the
@@ -205,6 +205,9 @@ go to the vendor page
 EOF" 'heredoc body'
 gv allow 'rm -rf /tmp/wr-a' 'rm under /tmp'
 gv allow 'curl -sS -G "https://hn.algolia.com/api/v1/search" --data-urlencode "query=claude code" -o /tmp/wr-a/q1.json' 'curl -G query'
+# Validator self-check (flint#151): the exact command passes; a separator after it is denied.
+gv allow 'python3 -I skills/web-search/validate.py stamp /tmp/wr-a/result.json' 'validator command'
+gv deny 'python3 -I skills/web-search/validate.py check /tmp/wr-a/result.json; rm -rf ~/flint' 'validator command + separator'
 printf 'not json' | sh "$G" | grep -q 'WEB-RESEARCH GUARD ERROR'; ck $? "18 guard: bad payload -> deny marker"
 # Payload sent, stdin kept open 4 s: the verdict must land before EOF.
 { printf '{"tool_name":"Bash","tool_input":{"command":"git status"}}'; sleep 4; } | sh "$G" > "$FX/guard2.out" 2>/dev/null &
@@ -216,6 +219,10 @@ case "$(uname -s 2>/dev/null)" in
         env -i PATH="$BIN" /bin/sh "$G" < /dev/null | grep -q 'not on PATH'; ck $? "18 guard: no python -> deny marker" ;;
 esac
 bash -n "$G" && sh -n "$G"; ck $? "18 guard: bash/sh syntax"
+
+# 19: web-research validator suite (skills/web-search/validate.py stamp|check).
+sh test/validate_test.sh > "$FX/validate.out" 2>&1; RC=$?
+ck "$RC" "19 validator suite"; [ "$RC" -eq 0 ] || cat "$FX/validate.out"
 
 rm -rf "$FX"
 if [ "$FAILS" -eq 0 ]; then echo "ALL PASS"; else echo "FAILURES: $FAILS"; exit 1; fi

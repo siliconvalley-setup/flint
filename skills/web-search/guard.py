@@ -47,6 +47,24 @@ TAIL = (
     "curl GET, jq, rg, sed -n, pdftotext; write and cd under /tmp only."
 )
 
+# Allow rule, checked first (flint#151): the whole command is one validator
+# run, `python3 -I <validate.py next to this file> stamp|check
+# /tmp/wr-<run>/<file>.json`. Narrow char classes: no separator, redirect,
+# quote, expansion or `..`; the path must resolve to the real validator.
+VALIDATOR = re.compile(
+    r"python3 -I ((?:~|\$HOME|\$\{HOME\})?[\w./-]+) (?:stamp|check) "
+    r"/tmp/wr-[\w-]+/[\w.-]+\.json", re.ASCII)
+
+
+def validator_run(cmd):
+    m = VALIDATOR.fullmatch(cmd.strip())
+    if not m or ".." in cmd:
+        return False
+    path = re.sub(r"^(?:\$HOME|\$\{HOME\})", "~", m.group(1))
+    mine = os.path.join(os.path.dirname(os.path.abspath(__file__)), "validate.py")
+    return os.path.realpath(os.path.expanduser(path)) == os.path.realpath(mine)
+
+
 RULES = [
     (CMD + r"(?:printenv\b|env\b|declare\s+-p\b|export\s+-p\b|compgen\b|set\s*(?:$|[;&|)>]))",
      "environment dump: secrets live in env."),
@@ -94,6 +112,8 @@ def main():
     cmd = tool.get("command") if isinstance(tool, dict) else None
     if not isinstance(cmd, str):
         return 3
+    if validator_run(cmd):
+        return 0
     cmd = HEREDOC.sub(lambda m: m.group(0).split("\n", 1)[0], cmd)
     for pattern, why in RULES:
         if re.search(pattern, cmd, re.MULTILINE):

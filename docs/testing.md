@@ -26,6 +26,8 @@ CI: same matrix on ubuntu/macos/windows + shellcheck, `timeout-minutes: 10`. Win
 | 14 parity | `desktop/cowork/SKILL.md` = header + `unwrap(flint.md)` (`tools/resync.py --check`). Chat derivados not byte-checked |
 | mod suites | `claude plugin validate` per `mods/*` + `claude plugin test` per mod with `hooks/hooks.json`; skipped without `claude` (CI runners: local run only) |
 | tokscan suite | `test/tokscan_test.sh`: shell-built fixture transcripts, asserts `--json` + text |
+| 18 web-research guard | `skills/web-search/guard.sh` verdicts per command class (validator command allowed, + separator denied), fail-closed paths, stdin held open |
+| 19 validator suite | `test/validate_test.sh`: `skills/web-search/validate.py stamp\|check` on shell-built results, relative paths (Windows python). Live eval (not CI): `test/web-research-eval/` cases + `score.py` |
 
 ## Installer tests
 
