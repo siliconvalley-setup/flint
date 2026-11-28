@@ -1,4 +1,5 @@
-"""PreToolUse Bash guard for agent web-research: deny-list on the command text.
+"""PreToolUse Bash guard for agent web-research: deny-list on the command text,
+plus one exact allow (the validator command, checked first).
 
 Called by guard.sh. Reads the hook payload from stdin, prints a deny verdict
 as PreToolUse JSON, or prints nothing (no decision). Exit 3 = payload not
