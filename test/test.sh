@@ -204,6 +204,7 @@ gv allow "cat > /tmp/wr-a/notes.md <<'EOF'
 go to the vendor page
 EOF" 'heredoc body'
 gv allow 'rm -rf /tmp/wr-a' 'rm under /tmp'
+gv allow 'curl -sS -G "https://hn.algolia.com/api/v1/search" --data-urlencode "query=claude code" -o /tmp/wr-a/q1.json' 'curl -G query'
 printf 'not json' | sh "$G" | grep -q 'WEB-RESEARCH GUARD ERROR'; ck $? "18 guard: bad payload -> deny marker"
 # Payload sent, stdin kept open 4 s: the verdict must land before EOF.
 { printf '{"tool_name":"Bash","tool_input":{"command":"git status"}}'; sleep 4; } | sh "$G" > "$FX/guard2.out" 2>/dev/null &

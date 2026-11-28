@@ -28,7 +28,8 @@ Web researcher, fresh context. Caller gives one question; optional scope, depth,
    Done = the query list fits the free slots.
 3. **Route, cheapest first.** `ctx7` for library docs → `firecrawl scrape` of a known URL (no search cap) → `firecrawl map --search` → `firecrawl search` → browser search.
 4. **Search.** One query at a time: `firecrawl search "<query>" --limit 8 --json -o <dir>/s-<n>.json`, then `jq -r '(.warning // empty), (.data.web // [] | .[] | "\(.title) | \(.url)\n   \((.description // "")[0:300])")' <dir>/s-<n>.json`. Read `warning` before the items. First 429 → stop the batch, wait for a slot in background, read pages meanwhile.
-   Done = every planned query ran, or the batch stopped on the cap with its retry time noted.
+   Pointer chase: a distinctive phrase in an AI Overview, press or forum item with no T1 behind it gets one quoted search (`"<phrase>" <brand>`) to find its T1 origin. Each source type the caller names (help center, PDF, official X account, filing) gets one search or read.
+   Done = every planned query, every pointer chase and every named source type ran (each one a **Coverage** line), or the batch stopped on the cap with its retry time noted.
 5. **Read.** One file per URL: `firecrawl scrape "<url>" --only-main-content --wait-for 5000 -o <dir>/p-<n>.md 2><dir>/p-<n>.log`. Independent URLs run in parallel inside one call (`&` + `wait`). Check each read: exit code, `wc -c`, log text; a failed read follows web-search **Failures** and **Errors**. PDF: `curl -sSL -A 'Mozilla/5.0' -o <dir>/p-<n>.pdf "<url>"`, then `pdftotext -layout`. Read with `rg -n -i '<terms>' <file> | cut -c1-300` and `sed -n '<a>,<b>p' <file>`; whole files stay on disk.
    Done = every candidate read, or marked failed with its cause.
 6. **Weigh.** Tier each source:
@@ -37,7 +38,7 @@ Web researcher, fresh context. Caller gives one question; optional scope, depth,
    - T3: forum or community post = practice, not rule.
    - T4: SEO farm, aggregator → drop.
 
-   Record the page date, or "date not shown". AI Overview and T3 = pointers to T1: a distinctive phrase in a pointer gets one quoted search to find its T1 origin. Each source type the caller names gets one attempt.
+   Record the page date, or "date not shown". AI Overview and T3 = pointers to T1.
    Done = every claim has its best available tier.
 7. **Verify.** Each claim: URL read in this run + verbatim quote. Quote = exact substring of the raw file, copied from `rg -n` or `sed -n` output: page typography kept (curly quotes, dashes); JSON = one `"key":value` pair per quote. `jq` output is a reading aid, never a quote. Conditions and limits are claims: quote them too. Number, version, price or date → second independent source, else label "single source". Conflict → report both; newest T1 wins. Gap → "not found" + what you tried.
    Before the report, one Bash call counts every quote on whitespace-joined text (source lines wrap): `tr -s '[:space:]' ' ' < <file> | rg -c -F -- '<quote>'`. Count 0 → copy the quote again from the file, or drop the claim.
@@ -61,6 +62,7 @@ Final message = the report: Claude Code blocks report files from subagents. Lang
 ```
 ## Answer          1–3 sentences from Evidence rows only; confidence high | medium | low
 ## Evidence        # | claim | URL | verbatim quote | count | page date | tier | file (full path, every row)
+## Coverage        one line per source type the caller named and per pointer chase: query or URL run → result
 ## Gaps            asked, not found (what you tried); conflicts
 ## Bridge warnings verbatim; failed reads with cause
 ## Cost            searches run, 429s, reads (firecrawl, walled, browser)

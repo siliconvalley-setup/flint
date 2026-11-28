@@ -108,6 +108,9 @@ Owner approval 2026-11-28. Evidence: 2 research subagents of session `aviato-7d`
 - Replay: 91 real Bash commands of the 2 subagents → 17 denied, all script files; 0 false denials.
 - Evidence: 22 of 95 searches → 429, loops kept firing after the first; Page reader 502 on every non-walled read 04:00–08:20 UTC; foreground `sleep` blocked; report `Write` blocked; agents inherited `claude-fable-5-2` (no `model`), peak context 178K tokens.
 - Smoke test (Node.js LTS question): model `claude-sonnet-5-5`; `~/.claude/rules/` not in the request (`omitClaudeMd` covers them), skill text present; guard denied `git status`; 0 searches, 8 calls, peak context 11K tokens; Page reader down → browser read, reported.
+- Eval (12 questions, 15 runs: fact, package, walled survey, comparison, regulatory, pt-BR, unannounced, pricing, changelog, official X post, HN survey): all `claude-sonnet-5-5`; 3–13 calls; peak context 7.7K–24.8K tokens; 18 searches, 0 cap 429s. Caller check: 70 of 73 quotes verbatim; the 3 misses (jq-built JSON, normalized apostrophe) came before the quote-count rule, 0 after.
+- Eval fixes: quote = raw substring, counted on whitespace-joined text, count column; Answer from Evidence rows only; own browser session per run (a shared `web` session read another run's tab); pointer chase + **Coverage** section (official X post missed in 4 runs, found once Coverage was required); guard exempts `curl -G` (1 false deny).
+- Edit loop: an agent-file edit reaches new dispatches after 1–4 min (harness cache). Before an A/B run, check the new text in the subagent request (transcript).
 - Rollback: revert this change, then run `./install.sh`.
 
 ## Rollback

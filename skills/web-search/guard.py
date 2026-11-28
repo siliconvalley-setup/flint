@@ -73,9 +73,9 @@ RULES = [
      "paid or account API CLI."),
     (r"9222",
      "operator Chromium CDP: only for a task the human asks in their session."),
-    (CMD + r"curl\b[^;&|\n]*\s(?:-d|--data\S*|-F|--form\S*|-T|--upload-file|"
+    (CMD + r"curl\b(?![^;&|\n]*\s(?:-[a-zA-Z]*G|--get)\b)[^;&|\n]*\s(?:-d|--data\S*|-F|--form\S*|-T|--upload-file|"
      r"-X\s*(?:POST|PUT|PATCH|DELETE))(?:\s|=|$)",
-     "curl upload: read with GET only."),
+     "curl upload: read with GET only (-G keeps --data in the URL)."),
     (r"(?:(?<![=-])>>?|\btee\s+(?:-a\s+)?)\s*" + OUT,
      "write outside /tmp."),
     (CMD + r"(?:firecrawl|curl|wget|agent-browser)\b[^;&|\n]*\s(?:-o|--output(?:=|\s))\s*" + OUT,
