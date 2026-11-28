@@ -1,5 +1,5 @@
 {
-  "about": "web-research live eval (flint#151). Run on every agent-prompt change: dispatch each request, then score.py. Facts verified on verified_at; a stale case is re-checked, not blamed on the agent.",
+  "about": "web-research live eval (flint#151). Run on every agent-prompt change: dispatch each request from a fresh Claude Code process (a running session keeps the agent definitions it loaded at start; e.g. one `claude -p` relay per case), <= 2 at once, then score.py <id>=<dir>/result.json. Facts verified on verified_at; a stale case is re-checked, not blamed on the agent.",
   "cases": [
     {"id": "node-lts", "verified_at": "2026-11-28",
      "request": {"mode": "research", "question": "Which Node.js release line is Active LTS today, and what is its codename?", "answer_shape": "fact"},

@@ -126,7 +126,32 @@ Spec and ticket: #151 (owner decisions on the ticket). Builds on the amendment a
 - Calls: `cost.reads` adds `curl` (spec listed 5 paths, `via` has 6). Validator prints the failure list as `[{at, rule, text}]`.
 - Not covered (spec Out of Scope): semantic entailment (quote supports claim), calibrated scores, search breadth.
 
-EVAL_PLACEHOLDER
+- **Live eval 2026-11-28** (agent_version `2026-11-28.2`, all `claude-sonnet-5-5`; 1 run per case, ≤ 2 at once, cap checked before each pair):
+
+  | case | check | expect | searches | 429 | reads | calls |
+  |---|---|---|---|---|---|---|
+  | node-lts | pass | pass | 0 | 0 | 2 | 11 |
+  | chase-itin | pass | pass | 2 | 0 | 5 | 14 |
+  | crate-firecrawl-local | pass | pass | 0 | 0 | 2 | 9 |
+  | capitalone-itin-reddit | pass | pass | 2 | 0 | 11 | 12 |
+  | workers-vs-vercel | pass | pass | 0 | 0 | 3 | 12 |
+  | cfpb-atr-immigration | pass | pass | 1 | 0 | 2 | 15 |
+  | irpf-2027-prazo | pass | pass | 1 | 0 | 3 | 9 |
+  | macos-28-date | pass | **fail**: "not announced" right, no quote of the newest release (Golden Gate) | 1 | 0 | 3 | 9 |
+  | brave-api-price | pass | pass | 0 | 0 | 2 | 13 |
+  | npm-defuddle | pass | pass | 0 | 0 | 2 | 10 |
+  | doordash-itin | pass | pass (official X post found) | 2 | 0 | 4 | 11 |
+  | hn-subagents | pass | pass (10 dated sources, no user names) | 0 | 0 | 4 | 14 |
+  | serp-astro-collections | pass | pass | 1 | 0 | 0 | 7 |
+  | read-tailwind-dark | pass | pass | 1 | 0 | 3 | 11 |
+
+  Result: 14 of 14 pass `check`; research 11 of 12 meet expectations (≥ 10 needed); 0 cap 429s; 12 searches in total; every result carries `2026-11-28.2`. Relay cost 2.15 USD for 14 runs.
+- Eval findings:
+  - Agent-registry snapshot: a Claude Code process keeps the agent definitions it loaded at start. Dispatches from the running session got the old prompt 10+ min after the edit (4 stale runs, Markdown out; also through a relay subagent). Live eval = one fresh `claude -p` relay process per case; check `agent_version` in the subagent transcript before scoring.
+  - First stamp denied in every run: agents chain `; echo $?` or `ls … &&` to the validator command; the guard allows only the bare form. One wasted call per run; the agent then runs the bare form.
+  - First stamp failed in most runs (integer ids, a quote not in the file): 1–3 fix passes, all ended at exit 0. The field table now says ids are strings.
+  - `file` may be a derived text file (`pdftotext`, `jq` from API JSON: HN case). `sha256` pins that file, not the raw fetch.
+  - Unannounced facts (macOS 28): the answer needs evidence of the current state; prompt rule is a follow-up.
 
 ## Rollback
 
