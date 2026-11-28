@@ -63,7 +63,7 @@ Then `rg` the file. Parallel runs: own session each (`web2`, `/tmp/ab-web2`; an 
 ## web-research/v1 — request, result, validator
 Agent `web-research` contract. Validator `validate.py` (this dir, Python stdlib) = the only definition of the shape; this table is for readers. Breaking change → `web-research/v2`.
 
-**Request** (caller → agent: one JSON block in the Agent prompt): `mode` `search`|`research` · `question` · `depth` `serp`|`read` (search only, default `read`) · `max_searches` · `max_sources` (default 10) · `recency` `d|w|m|y` (→ `--tbs qdr:`) · `locale` · `prefer_domains` · `exclude_domains` · `named_sources` (source types required) · `evidence` (`tiers` allowed, community date window) · `answer_shape` (research only). Unknown field → `gaps` item.
+**Request** (caller → agent: one JSON block in the Agent prompt): `mode` `search`|`research` · `question` · `depth` `serp`|`read` (search only, default `read`) · `max_searches` · `max_sources` (default 10) · `recency` `d|w|m|y` (→ `--tbs qdr:`) · `locale` · `prefer_domains` · `exclude_domains` · `named_sources` (source types required) · `evidence` (`tiers` allowed, `community_window` `<from>/<to>` ISO dates) · `answer_shape` (research only). Unknown field → `gaps` item.
 
 **Result** (top level, all keys present):
 

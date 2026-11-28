@@ -1,7 +1,7 @@
 ---
 type: Architecture Decision Record
 title: ADR 0005 — No native web tools
-description: Forced deny removes native WebSearch, WebFetch; one search chain: firecrawl search (Local web stack since 2026-11-26) → agent-browser, CLI and Desktop SSH.
+description: Forced deny removes native WebSearch, WebFetch; one search chain: firecrawl search (Local web stack since 2026-11-26) → agent-browser, CLI and Desktop SSH; agent web-research returns validated web-research/v1 JSON.
 tags: [adr]
 status: stable
 ---
@@ -112,6 +112,21 @@ Owner approval 2026-11-28. Evidence: 2 research subagents of session `aviato-7d`
 - Eval fixes: quote = raw substring, counted on whitespace-joined text, count column; Answer from Evidence rows only; own browser session per run (a shared `web` session read another run's tab); pointer chase + **Coverage** section (official X post missed in 4 runs, found once Coverage was required); guard exempts `curl -G` (1 false deny).
 - Edit loop: an agent-file edit reaches new dispatches after 1–4 min (harness cache). Before an A/B run, check the new text in the subagent request (transcript).
 - Rollback: revert this change, then run `./install.sh`.
+
+## Amendment 2026-11-28 (v1) — web-research JSON output, validator, eval suite
+
+Spec and ticket: #151 (owner decisions on the ticket). Builds on the amendment above.
+
+- **Output contract `web-research/v1`**: the agent returns one JSON document, no Markdown report. Modes: `search` (depth `serp` = cleaned SERP; `read` = + passages) and `research` (answer statements, each with evidence ids). Request = one JSON block in the Agent prompt; the result echoes it. `agent_version` in the prompt, echoed in every result (reload lag above). Field table: skill `web-search`, section **web-research/v1**.
+- **Validator** `skills/web-search/validate.py`, Python stdlib (no `jsonschema` or `ajv` on these Macs) = the only definition of the shape; no JSON Schema file (would need a parity test). `stamp` (agent, before reply) writes span, matches, sha256, bytes; `check` (caller) recomputes from the raw files. Span = `[start, end)` in the file text split on Unicode whitespace, joined with one space; nothing else normalized. Replaces the quote-count rule: a count proves a match somewhere, a span in a hashed file proves the place.
+- **Gate**: caller runs `check` on `<dir>/result.json`; failure → `SendMessage` to the same agent once; still failing → use only what passes. Skill `research` and `rules/available_tools.md` dispatch line follow.
+- **Guard exception**: allow, checked before the deny list, only for the whole command `python3 -I <validate.py next to guard.py> stamp|check /tmp/wr-<run>/<file>.json`; path resolves to the real validator; no separator, redirect or `..`. Every other interpreter stays denied.
+- **Eval suite** `test/web-research-eval/`: 14 cases (12 research seeded from the eval above, 1 `serp`, 1 `read`), each with `verified_at`; `score.py` = `check` + expectations + current `agent_version`. Run on every agent-prompt change. Live only, not CI.
+- **Tests (YAGNI, owner)**: `test/validate_test.sh` 8 validator cases (failures seen + core paths); test 18 + 2 guard cases. No scorer tests.
+- Calls: `cost.reads` adds `curl` (spec listed 5 paths, `via` has 6). Validator prints the failure list as `[{at, rule, text}]`.
+- Not covered (spec Out of Scope): semantic entailment (quote supports claim), calibrated scores, search breadth.
+
+EVAL_PLACEHOLDER
 
 ## Rollback
 

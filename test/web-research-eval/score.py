@@ -43,6 +43,8 @@ def score(case, path, version):
             doc = json.load(fh)
     except (OSError, ValueError) as err:
         return False, ["unreadable: %s" % err], {}
+    if not isinstance(doc, dict):
+        return False, ["result is not a JSON object"], {}
     if doc.get("agent_version") != version:
         misses.append("agent_version %s != %s" % (doc.get("agent_version"), version))
     sources = doc.get("sources") or []
@@ -59,7 +61,8 @@ def score(case, path, version):
         if not any(q.lower() in t for t in low):
             misses.append("quote " + q)
     for dom in case.get("forbid_domains", []):
-        if any((urlsplit(u).hostname or "").endswith(dom) for u in urls):
+        hosts = [(urlsplit(u).hostname or "") for u in urls]
+        if any(h == dom or h.endswith("." + dom) for h in hosts):
             misses.append("forbidden " + dom)
     cost = doc.get("cost") or {}
     if cost.get("searches", 0) > case.get("max_searches", 99):

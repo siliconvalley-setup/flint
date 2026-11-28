@@ -206,8 +206,13 @@ EOF" 'heredoc body'
 gv allow 'rm -rf /tmp/wr-a' 'rm under /tmp'
 gv allow 'curl -sS -G "https://hn.algolia.com/api/v1/search" --data-urlencode "query=claude code" -o /tmp/wr-a/q1.json' 'curl -G query'
 # Validator self-check (flint#151): the exact command passes; a separator after it is denied.
-gv allow 'python3 -I skills/web-search/validate.py stamp /tmp/wr-a/result.json' 'validator command'
-gv deny 'python3 -I skills/web-search/validate.py check /tmp/wr-a/result.json; rm -rf ~/flint' 'validator command + separator'
+case "$(uname -s 2>/dev/null)" in
+    MINGW*|MSYS*|CYGWIN*)
+        echo "ok  18 guard allow: validator command (skipped: native python cannot resolve the POSIX path)" ;;
+    *)
+        gv allow "python3 -I $PWD/skills/web-search/validate.py stamp /tmp/wr-a/result.json" 'validator command' ;;
+esac
+gv deny "python3 -I $PWD/skills/web-search/validate.py check /tmp/wr-a/result.json; rm -rf ~/flint" 'validator command + separator'
 printf 'not json' | sh "$G" | grep -q 'WEB-RESEARCH GUARD ERROR'; ck $? "18 guard: bad payload -> deny marker"
 # Payload sent, stdin kept open 4 s: the verdict must land before EOF.
 { printf '{"tool_name":"Bash","tool_input":{"command":"git status"}}'; sleep 4; } | sh "$G" > "$FX/guard2.out" 2>/dev/null &

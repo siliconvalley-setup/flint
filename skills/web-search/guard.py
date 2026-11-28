@@ -50,9 +50,11 @@ TAIL = (
 # Allow rule, checked first (flint#151): the whole command is one validator
 # run, `python3 -I <validate.py next to this file> stamp|check
 # /tmp/wr-<run>/<file>.json`. Narrow char classes: no separator, redirect,
-# quote, expansion or `..`; the path must resolve to the real validator.
+# quote, expansion or `..`; the path is absolute or home-based (a relative
+# one resolves against another cwd than the shell's) and resolves to the
+# real validator.
 VALIDATOR = re.compile(
-    r"python3 -I ((?:~|\$HOME|\$\{HOME\})?[\w./-]+) (?:stamp|check) "
+    r"python3 -I ((?:~|\$HOME|\$\{HOME\})?/[\w./-]+) (?:stamp|check) "
     r"/tmp/wr-[\w-]+/[\w.-]+\.json", re.ASCII)
 
 

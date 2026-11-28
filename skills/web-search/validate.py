@@ -33,6 +33,7 @@ CONFIDENCE = ("high", "medium", "low")
 MAX_SOURCES = 10
 MAX_PASSAGES = 3
 MAX_QUOTE = 400
+RUN_DIR = re.compile(r"wr-[\w-]+$", re.ASCII)
 
 TRACKING = re.compile(r"^(?:utm_.*|fbclid|gclid|srsltid)$", re.I)
 GOOGLE = re.compile(r"(?:^|\.)google\.[a-z.]+$")
@@ -114,8 +115,12 @@ class Run:
 
     # --- content rules -------------------------------------------------
     def url(self, url, at, exclude):
-        parts = urlsplit(url)
-        host = (parts.hostname or "").lower()
+        try:
+            parts = urlsplit(url)
+            host = (parts.hostname or "").lower()
+        except ValueError:
+            self.fail(at, "url", "URL does not parse")
+            return
         if parts.scheme not in ("http", "https") or not host:
             self.fail(at, "url", "not an http(s) URL")
             return
@@ -223,7 +228,7 @@ class Run:
             frm = self.enum(w, "from", WARN_FROM, at)
             self.need(w, "text", str, at)
             sid = w.get("source")
-            if sid is not None and sid not in src:
+            if sid is not None and not (isinstance(sid, str) and sid in src):
                 self.fail(at + ".source", "ref", "unknown source id")
             if frm == "injection":
                 injected.add(sid)
@@ -254,7 +259,7 @@ class Run:
                         self.fail(at + ".evidence", "statement-evidence",
                                   "statement has no evidence id")
                     for e in ev or []:
-                        if e not in evi:
+                        if not (isinstance(e, str) and e in evi):
                             self.fail(at + ".evidence", "ref", "unknown evidence id %r" % e)
         elif d.get("answer") is not None:
             self.fail("$.answer", "schema", "must be null in search mode")
@@ -285,7 +290,7 @@ class Run:
             sv = self.need(s, "serp", dict, at, null=True)
             if sv is not None:
                 for q in self.need(sv, "query_ids", list, at + ".serp") or []:
-                    if q not in qry:
+                    if not (isinstance(q, str) and q in qry):
                         self.fail(at + ".serp.query_ids", "ref", "unknown query id %r" % q)
                 self.need(sv, "engines", list, at + ".serp")
                 snip = self.need(sv, "snippet", str, at + ".serp", null=True)
@@ -340,9 +345,19 @@ class Run:
         """Text of a source file (normalized) or None; stamps or checks hash."""
         if rdir is None:
             return None
-        root = os.path.realpath(rdir)
-        real = os.path.realpath(f)
-        if os.path.commonpath([root, real]) != root:
+        try:
+            root = os.path.realpath(rdir)
+            real = os.path.realpath(f)
+            inside = os.path.commonpath([root, real]) == root
+        except ValueError:
+            root, inside = "", False
+        # Run dirs are `mktemp -d /tmp/wr-XXXX`: a dir of another name would
+        # make the validator (the agent's one allowed interpreter) a probe
+        # on any file.
+        if not RUN_DIR.match(os.path.basename(root)):
+            self.fail("$.dir", "file", "dir is not a run dir wr-*")
+            return None
+        if not inside:
             self.fail(at + ".file", "file", "file is outside dir")
             return None
         try:
@@ -410,11 +425,17 @@ def main(argv):
         sys.stderr.write("validate.py: cannot read %s: %s\n" % (path, err))
         return 2
     run = Run(doc, verb)
-    run.run()
+    try:
+        run.run()
+    except Exception as err:  # a crash must never read as a failure list
+        sys.stderr.write("validate.py: internal error: %r\n" % err)
+        return 2
     if verb == "stamp":
-        with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(doc, fh, ensure_ascii=False, indent=2)
             fh.write("\n")
+        os.replace(tmp, path)
     print(json.dumps(run.failures, indent=1))
     return 1 if run.failures else 0
 
