@@ -1,7 +1,7 @@
 ---
 type: Architecture Decision Record
 title: ADR 0005 — No native web tools
-description: Forced deny removes native WebSearch, WebFetch; one search chain: firecrawl search (Local web stack since 2026-11-26) → agent-browser, CLI and Desktop SSH.
+description: Forced deny removes native WebSearch, WebFetch; one search chain: firecrawl search (Local web stack since 2026-11-26) → agent-browser, CLI and Desktop SSH; agent web-research returns validated web-research/v1 JSON.
 tags: [adr]
 status: stable
 ---
@@ -112,6 +112,46 @@ Owner approval 2026-11-28. Evidence: 2 research subagents of session `aviato-7d`
 - Eval fixes: quote = raw substring, counted on whitespace-joined text, count column; Answer from Evidence rows only; own browser session per run (a shared `web` session read another run's tab); pointer chase + **Coverage** section (official X post missed in 4 runs, found once Coverage was required); guard exempts `curl -G` (1 false deny).
 - Edit loop: an agent-file edit reaches new dispatches after 1–4 min (harness cache). Before an A/B run, check the new text in the subagent request (transcript).
 - Rollback: revert this change, then run `./install.sh`.
+
+## Amendment 2026-11-28 (v1) — web-research JSON output, validator, eval suite
+
+Spec and ticket: #151 (owner decisions on the ticket). Builds on the amendment above.
+
+- **Output contract `web-research/v1`**: the agent returns one JSON document, no Markdown report. Modes: `search` (depth `serp` = cleaned SERP; `read` = + passages) and `research` (answer statements, each with evidence ids). Request = one JSON block in the Agent prompt; the result echoes it. `agent_version` in the prompt, echoed in every result (reload lag above). Field table: skill `web-search`, section **web-research/v1**.
+- **Validator** `skills/web-search/validate.py`, Python stdlib (no `jsonschema` or `ajv` on these Macs) = the only definition of the shape; no JSON Schema file (would need a parity test). `stamp` (agent, before reply) writes span, matches, sha256, bytes; `check` (caller) recomputes from the raw files. Span = `[start, end)` in the file text split on Unicode whitespace, joined with one space; nothing else normalized. Replaces the quote-count rule: a count proves a match somewhere, a span in a hashed file proves the place.
+- **Gate**: caller runs `check` on `<dir>/result.json`; failure → `SendMessage` to the same agent once; still failing → use only what passes. Skill `research` and `rules/available_tools.md` dispatch line follow.
+- **Guard exception**: allow, checked before the deny list, only for the whole command `python3 -I <validate.py next to guard.py> stamp|check /tmp/wr-<run>/<file>.json`; path resolves to the real validator; no separator, redirect or `..`. Every other interpreter stays denied.
+- **Eval suite** `test/web-research-eval/`: 14 cases (12 research seeded from the eval above, 1 `serp`, 1 `read`), each with `verified_at`; `score.py` = `check` + expectations + current `agent_version`. Run on every agent-prompt change. Live only, not CI.
+- **Tests (YAGNI, owner)**: `test/validate_test.sh` 8 validator cases (failures seen + core paths); test 18 + 2 guard cases. No scorer tests.
+- Calls: `cost.reads` adds `curl` (spec listed 5 paths, `via` has 6). Validator prints the failure list as `[{at, rule, text}]`.
+- Not covered (spec Out of Scope): semantic entailment (quote supports claim), calibrated scores, search breadth.
+
+- **Live eval 2026-11-28** (agent_version `2026-11-28.2`, all `claude-sonnet-5-5`; 1 run per case, ≤ 2 at once, cap checked before each pair):
+
+  | case | check | expect | searches | 429 | reads | calls |
+  |---|---|---|---|---|---|---|
+  | node-lts | pass | pass | 0 | 0 | 2 | 11 |
+  | chase-itin | pass | pass | 2 | 0 | 5 | 14 |
+  | crate-firecrawl-local | pass | pass | 0 | 0 | 2 | 9 |
+  | capitalone-itin-reddit | pass | pass | 2 | 0 | 11 | 12 |
+  | workers-vs-vercel | pass | pass | 0 | 0 | 3 | 12 |
+  | cfpb-atr-immigration | pass | pass | 1 | 0 | 2 | 15 |
+  | irpf-2027-prazo | pass | pass | 1 | 0 | 3 | 9 |
+  | macos-28-date | pass | **fail**: "not announced" right, no quote of the newest release (Golden Gate) | 1 | 0 | 3 | 9 |
+  | brave-api-price | pass | pass | 0 | 0 | 2 | 13 |
+  | npm-defuddle | pass | pass | 0 | 0 | 2 | 10 |
+  | doordash-itin | pass | pass (official X post found) | 2 | 0 | 4 | 11 |
+  | hn-subagents | pass | pass (10 dated sources, no user names) | 0 | 0 | 4 | 14 |
+  | serp-astro-collections | pass | pass | 1 | 0 | 0 | 7 |
+  | read-tailwind-dark | pass | pass | 1 | 0 | 3 | 11 |
+
+  Result: 14 of 14 pass `check`; research 11 of 12 meet expectations (≥ 10 needed); 0 cap 429s; 12 searches in total; every result carries `2026-11-28.2`. Relay cost 2.15 USD for 14 runs.
+- Eval findings:
+  - Agent-registry snapshot: a Claude Code process keeps the agent definitions it loaded at start. Dispatches from the running session got the old prompt 10+ min after the edit (4 stale runs, Markdown out; also through a relay subagent). Live eval = one fresh `claude -p` relay process per case; check `agent_version` in the subagent transcript before scoring.
+  - First stamp denied in every run: agents chain `; echo $?` or `ls … &&` to the validator command; the guard allows only the bare form. One wasted call per run; the agent then runs the bare form.
+  - First stamp failed in most runs (integer ids, a quote not in the file): 1–3 fix passes, all ended at exit 0. The field table now says ids are strings.
+  - `file` may be a derived text file (`pdftotext`, `jq` from API JSON: HN case). `sha256` pins that file, not the raw fetch.
+  - Unannounced facts (macOS 28): the answer needs evidence of the current state; prompt rule is a follow-up.
 
 ## Rollback
 
