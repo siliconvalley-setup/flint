@@ -74,7 +74,7 @@ Agent `web-research` contract. Validator `validate.py` (this dir, Python stdlib)
 | `request` | request echo; `request.mode` = `mode` |
 | `mode`, `asked_at` | `search`\|`research`; ISO 8601 UTC |
 | `answer` | research: `{statements: [{text, evidence: [ids ≥ 1]}], confidence: high\|medium\|low}`; search: `null` |
-| `sources[]` | `id`, `url`, `final_url`\|null, `title`, `tier` T1–T3 (null allowed at depth `serp`), `page_date` ISO\|null, `rank` 1..n, `via` firecrawl\|walled\|browser\|api\|curl\|null, `file`\|null, `sha256`, `bytes` (stamped), `serp` `{query_ids, engines, snippet}`\|null |
+| `sources[]` | `id` (string ids: `s1`, `e1`, `q1`), `url`, `final_url`\|null, `title`, `tier` T1–T3 (null allowed at depth `serp`), `page_date` ISO\|null, `rank` 1..n, `via` firecrawl\|walled\|browser\|api\|curl\|null, `file`\|null, `sha256`, `bytes` (stamped), `serp` `{query_ids, engines, snippet}`\|null |
 | `evidence[]` | `id`, `source`, `claim` (research only), `quote`, `span` `[start, end)`, `matches` (stamped) |
 | `queries[]` | `id`, `text`, `engines`, `results`, `warning`\|null |
 | `coverage[]` | `target`, `action`, `result` |
