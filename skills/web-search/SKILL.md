@@ -49,7 +49,7 @@ export AGENT_BROWSER_SESSION=web AGENT_BROWSER_PROFILE=/tmp/ab-web
 agent-browser open "<url>" && agent-browser wait 5000 && agent-browser read --max-output 1000000 > /tmp/fc-<site>.txt
 agent-browser close
 ```
-Then `rg` the file. Parallel runs: `web2`, `/tmp/ab-web2`.
+Then `rg` the file. Parallel runs: own session each (`web2`, `/tmp/ab-web2`; an agent uses its scratch dir name). A shared session reads another run's tab (2026-11-28: an Apple page in a Brave read).
 - `wait 5000` after every `open`; first `open` fails `ERR_NAME_NOT_RESOLVED` → `open` once more. Known target: `wait --text "<s>"` / `--fn "<cond>"` beats fixed sleep; never `--load networkidle` (SSE/polling never idle).
 - Never `read "<url>"`: plain HTTP fetch, no Chrome (SPA → empty/loader). No-URL `read` = rendered active tab.
 - Interact: `snapshot -i` → `click @ref` / `fill @ref "text"`; refs die on page change → re-snapshot. Click fails `covered by <el>` (consent banner): dismiss el, re-snapshot, retry.
