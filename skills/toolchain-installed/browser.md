@@ -15,7 +15,7 @@
 |---|---|
 | Interact, explore, dev server (HMR) | `agent-browser` |
 | Render check, Lighthouse, WebKit | `playwright-cli` |
-| Find pages | `firecrawl search`; fallback chain: `rules/available_tools.md` |
+| Find pages | `firecrawl search`; fallback chain: skill **web-search** |
 | Read page | `firecrawl scrape <url>` |
 | Read markdown or `llms.txt` docs | `agent-browser read <url>` |
 | Library docs | `ctx7 docs` |
@@ -37,7 +37,7 @@
 
 ## firecrawl fallbacks
 Engine: silicon-valley Local web stack, Search bridge `http://127.0.0.1:3002` (`FIRECRAWL_API_URL` in agent `~/.bashrc`). Renders JavaScript, keeps links; Walled sites read through it.
-- Failure test and browser steps: `rules/available_tools.md`, blocks `firecrawl` and `agent-browser`.
+- Failure test and browser steps: skill **web-search**, sections `firecrawl` and `agent-browser`.
 
 ## Login
 - Default `agent-browser`: persistent profile `~/.agent-browser/profile`. Cookies, localStorage, IndexedDB stay across `close` and restarts.

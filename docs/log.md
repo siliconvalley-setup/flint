@@ -1,6 +1,7 @@
 # Update Log
 
 ## 2026-11-28
+- **web-research agent** ([ADR 0005](adr/0005-no-native-web-tools.md) amendment): `rules/available_tools.md` **Web** body → skill `web-search` (+ Budget check, background wait, 429 without text, Page reader down, no output file); rules keep a pointer and the dispatch rule. New `agents/web-research.md` (sonnet, Bash only, `omitClaudeMd`) with `PreToolUse` deny-list guard `skills/web-search/guard.sh` + `guard.py`. `research` skill dispatches it. `test.sh` 18: guard verdicts, fail-closed paths, stdin held open; CI shellcheck lists the guard. Cause: 2 aviato research subagents hit 429 loops, a 4 h Page reader outage read as "flaky bridge", blocked `sleep` and blocked report files.
 - **Human-style search queries**: `rules/available_tools.md` **Web** gains `### Query` (firecrawl search + browser search): plain words first, quotes only on verbatim strings, no `OR`, one change per retry, 3 misses → change route. Find line drops `Domains: site:`. A/B on one real query: operator query = Google 4 regional PDFs, no answer; DuckDuckGo 0 results (owner check; the bridge merge hid it); plain query = AI Overview answer + PDFs on `resource.avalonbay.com`, a domain `site:` excluded. Cause: one subagent spent the 20/15 min search cap on reworded operator queries.
 
 ## 2026-11-27
