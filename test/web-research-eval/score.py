@@ -3,7 +3,8 @@
 Usage: python3 -I test/web-research-eval/score.py <case-id>=<result.json> ...
 
 Per case: validator `check` exit 0, `agent_version` = the version in
-agents/web-research.md (rejects results of a stale prompt: reload lag 1-4 min),
+agents/web-research.md (rejects results of a stale prompt: a running Claude Code process keeps the
+agent definitions it loaded at start),
 every `must_urls` pattern matches a source URL, every `must_quotes` substring
 is in an evidence quote (or, depth serp, a title or snippet), no
 `forbid_domains` host, cost.searches <= max_searches. Prints a Markdown table;

@@ -152,6 +152,8 @@ Spec and ticket: #151 (owner decisions on the ticket). Builds on the amendment a
   - First stamp failed in most runs (integer ids, a quote not in the file): 1–3 fix passes, all ended at exit 0. The field table now says ids are strings.
   - `file` may be a derived text file (`pdftotext`, `jq` from API JSON: HN case). `sha256` pins that file, not the raw fetch.
   - Unannounced facts (macOS 28): the answer needs evidence of the current state; prompt rule is a follow-up.
+- Follow-up (`agent_version` `2026-11-28.3`): `stamp` runs as the whole Bash call; "not found" or "not announced" needs evidence of the current state; skill `web-search` names `503 PAGE_READER_BROWSER_DOWN` and `/health` `pageReader.browser` (silicon-valley#216); guard: in-place editors (`sed -i`, `sd`) check only their last token (a sed `/re/` address read as a path: 1 false deny).
+- Follow-up eval (14 fresh `claude -p` relays): 14 of 14 pass `check`; 13 of 14 meet expectations (`macos-28-date` still misses the newest-release quote; it quotes Apple T1 "macOS 28, the next major macOS release" instead); 14 searches, 0 cap 429s; 0 of 24 stamp calls chained (before: about 1 denied stamp per run). Guard replay of the 142 eval commands: 1 denied, a stamp chained after a heredoc (correct). Relay noise: 4 of 14 haiku relays wrapped the JSON in prose or a fence; the scorer reads `<dir>/result.json`, not the relay text.
 
 ## Rollback
 

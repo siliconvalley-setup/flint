@@ -101,8 +101,12 @@ RULES = [
      "write outside /tmp."),
     (CMD + r"(?:firecrawl|curl|wget|agent-browser)\b[^;&|\n]*\s(?:-o|--output(?:=|\s))\s*" + OUT,
      "output file outside /tmp."),
-    (CMD + r"(?:rm|rmdir|mv|cp|ln|mkdir|touch|truncate|dd|install|sd|"
-     r"sed\s+(?:-[a-zA-Z]*i|--in-place))\b[^;&|\n]*\s" + OUT,
+    (CMD + r"(?:rm|rmdir|mv|cp|ln|mkdir|touch|truncate|dd|install)\b[^;&|\n]*\s" + OUT,
+     "file change outside /tmp."),
+    # In-place editors: only the last token is the file; quoted expressions
+    # before it may start with "/" (sed address /re/), so check that token only.
+    (CMD + r"(?:sd|sed\s+(?:-[a-zA-Z]*i|--in-place))\b[^;&|\n]*\s"
+     r"\"?(?!/tmp/|/private/tmp/)(?:/|~|\$HOME|\$\{HOME\})[^\s'\"]*\"?\s*(?=$|[;&|\n])",
      "file change outside /tmp."),
     (CMD + r"(?:cd|pushd)\s+" + OUT,
      "cd outside /tmp: relative writes would land there."),
