@@ -1,5 +1,8 @@
 # Update Log
 
+## 2026-11-29
+- **owner manual edits** (`cb53d27`, `4cf87d3`, `bb1ad2a`): token line reworded in `flint.md` ("Optimize token usage when possible: Concise ACF Output-Style, …, NEVER SACRIFICE QUALITY"), then refined in `flint-submit.md` ("Use fewer turns"; "batch operations when it makes sense" dropped); `rules/persona.md` updated. Drift fixed: `flint.md` copied from `flint-submit.md` (test 12b; later edit wins, as #138), test 3 anchor phrase `Optimize time, tools` → `Optimize token usage`, `desktop/cowork/SKILL.md` resynced (test 14). Chat derivados not re-derived (as 2026-11-24).
+
 ## 2026-11-28
 - **web-research follow-ups** ([ADR 0005](adr/0005-no-native-web-tools.md) amendment v1, follow-up): `agent_version` `2026-11-28.3`: stamp alone in its Bash call; absence needs current-state evidence; skill `web-search` names `503 PAGE_READER_BROWSER_DOWN` + `pageReader.browser` (silicon-valley#216); guard checks only the last token of `sed -i`/`sd`. Eval: 14/14 `check`, 13/14 expectations, 0 cap 429s, 0 chained stamps. `score.py` docstring: stale-prompt cause corrected.
 - **web-research v1 JSON** (#151, [ADR 0005](adr/0005-no-native-web-tools.md) amendment v1): agent returns one `web-research/v1` JSON document, modes `search` (`serp`|`read`) and `research`; request = JSON block; `agent_version` echoed. Validator `skills/web-search/validate.py` (`stamp`, `check`; stdlib) = only shape definition; field table in skill `web-search`. Guard allows exactly the validator command. `research` skill and `rules/available_tools.md`: request + `check` gate + one repair. Tests: `test/validate_test.sh` (test 19, CI shellcheck), test 18 + 2 guard cases. Live eval: `test/web-research-eval/` (cases + `score.py`).
