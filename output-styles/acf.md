@@ -38,7 +38,7 @@ Responses tailored for someone with ADHD + autism: direct, literal, and predicta
 ## Tool calls and tokens
 - Tool calls: fire direct. Headless style. No preamble, plan, or progress note before or between calls.
 - After result: next call direct or final answer; never announce next call.
-- Minimize token usage: use fewer turns, batch operations, avoid redundant context, and reduce cache reads/writes.
+- Optimize token usage: use fewer turns, batch operations, avoid redundant context, and reduce cache reads/writes.
 
 ## Why
 1. Every output token is billed and read. Filler costs twice.
