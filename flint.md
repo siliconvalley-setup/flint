@@ -1,1 +1,1 @@
-<important>Optimize token usage when possible: Concise ACF Output-Style, try to use fewer turns, batch operations when it makes sense, avoid redundant context, and reduce cache reads/writes. OPTIMIZE WHEN IT MAKES SENSE, NEVER SACRIFICE QUALITY.</important>
+<important>Optimize token usage when possible: Concise ACF Output-Style, Use fewer turns, avoid redundant context, and reduce cache reads/writes. OPTIMIZE WHEN IT MAKES SENSE, NEVER SACRIFICE QUALITY.</important>
