@@ -28,12 +28,12 @@ Prompt files sit in `~/.claude/skills/local-delegate/prompts/`.
    - T3: `git diff <range> > "<dir>/diff.patch"`; touched files the review needs: `rsync -R <paths> "<dir>/"` from the repo root.
    - T4: `cp <plan> "<dir>/plan.md"`; cited files: `rsync -R <paths> "<dir>/"`.
 
-   Size check, numbers only: `wc -c <dir>/*`. A page of a few hundred bytes = failed scrape: refetch it, or drop it. Keep one run under ~80 KB of input; split bigger inputs over several runs. The window is 100K tokens, but Claude Code compacts near 66K (measured: 258 s, read text summarized away). Read text costs ~2.2 bytes per token (31 KB of pages = 14K tokens), plus ~3K of fixed prompt and ~1–3K per turn.
+   Size check, numbers only: `wc -c <dir>/*`. A page of a few hundred bytes = failed scrape: refetch it, or drop it. Keep one run under ~250 KB of input; split bigger inputs over several runs. The window is 163840 tokens; Claude Code compacts near 139K (window − 12K output cap − 13K), and a compaction costs minutes and summarizes read text away. Read text costs ~2.9 bytes per token for code and docs, ~2.5 for pages, diffs and any other text (55 KB of pages = 22K tokens), plus ~3.5K of fixed prompt and up to ~5K per turn. Measured: 268 KB of code in one run = 104K context, no compaction, 9 min. One Read returns at most 2000 lines and 25K tokens (~60 KB): split a bigger file into parts and name them in the task prompt.
 
    Every `<…>` value goes inside single quotes; write a `'` in it as `'\''`.
 
    *Done when:* every input sits in `<dir>` and none of its text entered your context.
-3. **Run.** Bash with `run_in_background: true` (a run takes 1–5 min; the foreground limit kills it). Wait for the completion notice; never poll.
+3. **Run.** Bash with `run_in_background: true` (a run takes 1–9 min; the foreground limit kills it). Wait for the completion notice; never poll.
 
    ```bash
    (cd <dir> && printf '%s\n' '<task prompt>' | CLAUDE_CODE_EXTRA_BODY='{"thinking":{"type":"enabled","budget_tokens":2048}}' claude-omlx -p --restricted --strict-mcp-config --tools=Read,Grep,Glob --permission-mode dontAsk --append-system-prompt-file ~/.claude/skills/local-delegate/prompts/<prompt file>)
@@ -57,7 +57,7 @@ Prompt files sit in `~/.claude/skills/local-delegate/prompts/`.
 
 ## Failures
 
-- Run much slower than 1–5 min: another session shares the server (max 2 requests at once); decode drops 2–4×. Wait; no restart.
+- Run much slower than 1–9 min: another session shares the server (max 2 requests at once); decode drops 2–4×. Wait; no restart.
 - Output is a 507, a timeout, or empty: oMLX refused (memory guard) or is down. Do the reading yourself, in ranges (`rg`, `sed -n`), and say the delegate failed. No retry loop.
 - `claude-omlx: command not found`: the account has no local model. Skip this skill.
 - Headless caller (`claude -p`): the process can exit when your turn ends and kill a pending run (seen once in 5 test sessions, on a rerun). Run one delegate at a time, and give your answer from the runs that finished.
@@ -70,4 +70,4 @@ flint defaults to `bypassPermissions`, and T1 feeds untrusted web text to a weak
 - `--restricted`: ignores settings files, confines file tools to cwd `<dir>`.
 - `--strict-mcp-config`: no MCP servers. `--permission-mode dontAsk`: unlisted tools are denied, never prompted.
 - Prompt on stdin: `--tools` takes several values and swallows a trailing prompt argument.
-- `CLAUDE_CODE_EXTRA_BODY`: caps thinking at 2048 tokens per turn; oMLX reads `thinking.budget_tokens` from the request. Without it a T3 run thinks 8–29k tokens (up to ~12 min). `MAX_THINKING_TOKENS` and effort do not reach oMLX: for a custom model Claude Code always sends adaptive thinking.
+- `CLAUDE_CODE_EXTRA_BODY`: caps thinking at 2048 tokens per turn. oMLX reads `thinking.budget_tokens` from the request, and a request budget takes precedence over the server cap. Without it the server cap applies (silicon-valley pins 4096 per turn). `MAX_THINKING_TOKENS` and effort do not reach oMLX: for a custom model Claude Code always sends adaptive thinking with no budget.
