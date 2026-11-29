@@ -18,10 +18,13 @@ Product. One `<important>` line: token economy. No heading. ASD-STE100 style rul
 - 2026-11-03: context7-first + LSP clauses removed from per-turn anchor. Anchor = `flint-submit.md`.
 - 2026-11-06 `62d90c3`, `b9a19bd`: owner cut 11 numbered rules to 8 bullets. Dropped: answer first, articles optional, one idea per sentence, bounded tool status, never perform caveman. Added: quality-over-speed.
 - 2026-11-08 `bbae140`, 2026-11-11 `0a6a041`: owner cut 8 bullets to one `<important>` token-economy line. Chat derivados not re-derived.
+- 2026-11-12 to 2026-11-28: 13 direct commits edited the line (`5efdf70` to `4cf87d3`; list: `git log -- flint.md flint-submit.md`). Drift between the two files fixed twice: `flint.md` copied from `flint-submit.md` (#138 `d2b1bb3`, #155 `d0c2404`). Chat derivados not re-derived.
 
 ## Provenance (do not paraphrase)
 
 Exact wording = fix. Check table before edit. Add rule: cheap. Edit listed rule: needs reason stronger than style.
+
+The rule in row 1 is not in `flint.md` since `bbae140`. It is only in `desktop/chat/project-instructions.md`.
 
 | Rule | Origin | Bug fixed |
 |---|---|---|
