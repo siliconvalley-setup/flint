@@ -1,6 +1,7 @@
 # Update Log
 
 ## 2026-11-29
+- **ripgrep rule**: new `rules/ripgrep.md` (`<important if>` on file search), ripgrep 16.0.0 syntax only: call shape (always a path: Bash stdin can be a socket, rg then reads stdin and hangs), `--in`/`--in0` path lists, `-G`, `--max-bytes`, grep habits that break, regex dialect, scope, output caps, 0-hit recheck. The 6 rg bullets of `rules/available_tools.md` **Files & code** moved there. Every claim run against rg 16.0.0. Chat derivados unchanged (no rg text). New rule file: `./install.sh` links it.
 - **owner manual edits** (`cb53d27`, `4cf87d3`, `bb1ad2a`): token line reworded in `flint.md` ("Optimize token usage when possible: Concise ACF Output-Style, …, NEVER SACRIFICE QUALITY"), then refined in `flint-submit.md` ("Use fewer turns"; "batch operations when it makes sense" dropped); `rules/persona.md` updated. Drift fixed: `flint.md` copied from `flint-submit.md` (test 12b; later edit wins, as #138), test 3 anchor phrase `Optimize time, tools` → `Optimize token usage`, `desktop/cowork/SKILL.md` resynced (test 14). Chat derivados not re-derived (as 2026-11-24).
 
 ## 2026-11-28
