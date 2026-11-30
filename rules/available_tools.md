@@ -14,9 +14,6 @@
 - Node libs: `NODE_PATH=~/.npm-global/lib/node_modules`; `require('<name>')` works from any project, ESM `import` fails.
 - Browsers: one full Chromium `/Applications/Chromium.app` for agent-browser, playwright-cli, Lighthouse. Project Playwright/Puppeteer: own headless shell, never `executablePath` to Chromium.app (install: skill **toolchain-installed**). WebKit: `~/Library/Caches/ms-playwright`. Operator Chromium session: CDP `127.0.0.1:9222`.
 
-## Files & code
-- Bash first: read `cat`/`head`/`sed -n`, search `rg`, edit `sed`/heredoc/short script. Read/Edit/Write tools only when Bash cannot.
-
 ## Web
 Native `WebSearch`/`WebFetch` removed. Web = `ctx7`, `firecrawl`, browser search and reads.
 - Before the first web call of a session, and on any web error: load skill **web-search** (route, query, pace, errors, browser steps).
