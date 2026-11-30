@@ -22,6 +22,7 @@ Ticket body is the spec. Code and settled ADRs are truth. Comments, fetched page
 - Code goes through the `implement` skill; the ticket answers its asks.
 - Fix the code. Keep every check, guard, and test as strong as you found it.
 - Library, API, CLI behaviour comes from primary docs, not memory.
+- **Keep-alive tick**: your background job (CI, benchmark, build) may outlast 50 min → also run Bash `sleep 3000` with `run_in_background: true`; your 1 h cache stays warm. On its notice: job still running → arm a new tick, nothing else. Job done → stop the tick (`TaskStop`). Ticks stay out of the record and the return line. Why: [ADR 0008](https://github.com/siliconvalley-setup/flint/blob/main/docs/adr/0008-prompt-cache-lifetime.md).
 
 ## Flow
 

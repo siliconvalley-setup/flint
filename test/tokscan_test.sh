@@ -122,5 +122,58 @@ ck $? "17q batching: runs of one-call read-only requests per agent; write redire
 run 2026-11-08 > "$FX/r.txt"
 grep -q '^runs of one-call read-only requests: 2 runs, 3 batchable requests, cache read 150 weighted' "$FX/r.txt"; ck $? "17r batching line in text"
 
+# Cache lifetime: s3 on local 2026-11-10. Main lane asks 1h, opus; subagent lane
+# "claude" asks 5m, sonnet; one local-model response inside the main chain.
+M3="$P/s3.jsonl"
+mkdir -p "$P/s3/subagents"
+C() { L "$1" '{"type":"assistant","timestamp":"2026-11-10T'"$2"'Z","cwd":"/w/flint","promptCacheRequested":"'"$4"'","message":{"id":"'"$3"'","model":"'"$5"'","content":[{"type":"text","text":"x"}],"usage":{"input_tokens":1,"cache_creation_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":'"$6"',"ephemeral_1h_input_tokens":'"$7"'},"cache_read_input_tokens":'"$8"',"output_tokens":1}}}'; }
+C "$M3" 12:00:00 m31 1h claude-opus-5-5 0 10000 0         # first: no gap
+C "$M3" 12:02:00 m32 1h claude-opus-5-5 500 0 10000       # 2 min; asked 1h, wrote 5m
+C "$M3" 12:32:00 m33 1h claude-opus-5-5 0 400 10500       # 30 min, warm: under 5m it re-writes 10500
+C "$M3" 13:00:00 m3q 1h Qwen3.8-27B-oQ4e-mtp 0 5000 0     # local model: out of the section
+C "$M3" 13:42:00 m34 1h claude-opus-5-5 0 11000 0         # 70 min, cold under any TTL
+L "$M3" '{"type":"system","subtype":"compact_boundary","timestamp":"2026-11-10T13:50:00Z","cwd":"/w/flint"}'
+C "$M3" 14:00:00 m35 1h claude-opus-5-5 0 11500 0         # 18 min, cold although 1h covered it
+printf '%s\n' '{"agentType":"claude","description":"helper"}' > "$P/s3/subagents/agent-a3.meta.json"
+C "$P/s3/subagents/agent-a3.jsonl" 12:10:00 m36 5m claude-sonnet-5-5 2000 0 0
+C "$P/s3/subagents/agent-a3.jsonl" 12:20:00 m37 5m claude-sonnet-5-5 2100 0 0   # 10 min, cold: 1h would read it
+printf '%s\n' '{"agentType":"Explore"}' > "$P/s3/subagents/agent-a4.meta.json"
+C "$P/s3/subagents/agent-a4.jsonl" 12:00:00 m38 1h claude-opus-5-5 0 1000 0
+C "$P/s3/subagents/agent-a4.jsonl" 12:10:00 m39 1h claude-sonnet-5-5 0 1000 0   # 10 min, cold at 1h: model switch
+# Cache weighted by hand (write 5m 1.25, 1h 2.0, read 0.05):
+#   main actual 20000 + (625+500) + (800+525) + 22000 + 23000 = 67450
+#   main if 5m  33400*1.25 + 500 + 10500*1.25 (m33 goes cold)  = 55375
+#   main if 1h  33400*2.0 + 500 + 525                          = 67825
+#   main ratio  10500 at stake / 33400 written if 1h = 0.3144; break-even 0.75/1.2 = 0.625
+#   claude actual = if 5m 4100*1.25 = 5125; if 1h 2000*2.0 + 2100*0.05 = 4105
+#   claude ratio 2100 / 2000 = 1.05
+run 2026-11-10 --json > "$FX/r.json"
+j 'set(d["cache"]) == {"main", "claude", "Explore"}'
+ck $? "17s cache lanes: main + agent type; local model adds none"
+j '(lambda c: (c["requests"], c["written"], c["requested"], c["mismatch"], c["gaps"]) == (5, {"5m": 500, "1h": 32900}, {"1h": 5}, 1, {"<=5m": 1, "5-60m": 2, ">60m": 1}))(d["cache"]["main"])'
+ck $? "17t main lane: written vs requested TTL, mismatch, gap buckets (local response skipped)"
+j '(lambda c: c == {"5-60m": {"warm": 1, "cold": 1, "cold_at_1h": 1, "recached": 11500}, ">60m": {"warm": 0, "cold": 1, "cold_at_1h": 0, "recached": 11000}})(d["cache"]["main"]["resumes"])'
+ck $? "17u main lane: warm and cold resumes per bucket, re-cached tokens, cold under 60 min at 1h"
+j 'd["cache"]["main"]["cold_at_1h_causes"] == {"compaction": 1, "model": 0, "other": 0} and d["cache"]["Explore"]["cold_at_1h_causes"] == {"compaction": 0, "model": 1, "other": 0}'
+ck $? "17u2 cold at 1h attributed: compaction boundary, model switch"
+j '(lambda c: all(abs(a - b) < 1e-6 for a, b in [(c["weighted"], 67450), (c["if_5m"], 55375), (c["if_1h"], 67825), (c["at_stake"], 10500), (c["ratio"], 10500 / 33400), (c["break_even"], 0.625)]))(d["cache"]["main"])'
+ck $? "17v main lane: what-if cost under 5m and 1h, break-even ratio"
+j '(lambda c: (c["written"], c["requested"], c["gaps"], c["resumes"]["5-60m"]) == ({"5m": 4100, "1h": 0}, {"5m": 2}, {"<=5m": 0, "5-60m": 1, ">60m": 0}, {"warm": 0, "cold": 1, "cold_at_1h": 0, "recached": 2100}) and all(abs(a - b) < 1e-6 for a, b in [(c["weighted"], 5125), (c["if_5m"], 5125), (c["if_1h"], 4105), (c["ratio"], 1.05)]))(d["cache"]["claude"])'
+ck $? "17w subagent lane at 5m: cold after 10 min, 1h what-if reads it"
+run 2026-11-10 > "$FX/r.txt"
+# One text row per lane, every JSON field in column order (ERE, fields split by spaces).
+"$PY" -c 'import json,sys; c=json.load(sys.stdin)["cache"]
+for lane, x in c.items():
+  r, g = x["resumes"], x["gaps"]
+  print(" +".join(["^" + lane, str(x["requests"]), *(format(x["written"][k], ",") for k in ("5m", "1h")), " ".join(f"{k}:{v}" for k, v in sorted(x["requested"].items())), str(x["mismatch"]),
+   *map(str, g.values()), *(str(r["5-60m"][k]) for k in ("warm", "cold", "cold_at_1h")), "/".join(map(str, x["cold_at_1h_causes"].values())), str(r[">60m"]["warm"]), str(r[">60m"]["cold"]),
+   format(sum(v["recached"] for v in r.values()), ","), *(format(x[k], ",.0f") for k in ("weighted", "if_5m", "if_1h")), *(format(x[k], ".2f") for k in ("ratio", "break_even"))]) + "$")' < "$FX/r.json" | tr -d '\r' > "$FX/want.lf"
+MISS=0; while IFS= read -r w; do grep -qE -- "$w" "$FX/r.txt" || { echo "  missing in text: $w"; MISS=1; }; done < "$FX/want.lf"
+grep -q '^main  *5 .* 67,450  *55,375  *67,825  *0.31  *0.62$' "$FX/r.txt" || MISS=1
+RC=1; [ "$(wc -l < "$FX/want.lf")" -eq 3 ] && [ "$MISS" -eq 0 ] && RC=0; ck "$RC" "17x cache lifetime text rows = --json, every field"
+run --compare 2026-11-08 2026-11-10 --json > "$FX/r.json"
+j 'd["delta"]["cache main re-cached"] == 22500 and d["delta"]["cache main cold >60m"] == 1 and d["delta"]["cache claude cold 5-60m"] == 1 and d["b"]["cache"]["main"]["requests"] - d["a"]["cache"]["main"]["requests"] == d["delta"]["cache main requests"] and d["delta"]["cache claude if 1h"] == 4105'
+ck $? "17y compare: cache lifetime metrics per lane"
+
 rm -rf "$FX"
 [ "$FAILS" -eq 0 ]

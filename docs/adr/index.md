@@ -7,3 +7,4 @@
 - [0005 — No native web tools](./0005-no-native-web-tools.md) - Forced deny removes native WebSearch, WebFetch; one search chain: firecrawl search (Local web stack, amended 2026-11-26) → agent-browser; rules in skill web-search, agent web-research (amended 2026-11-28); web-research/v1 JSON + validator + eval suite (amended 2026-11-28, #151).
 - [0006 — Install guard](./0006-install-guard.md) - No Bash, Edit or Read permission rules; install-guard mod asks the human for new stacks only; EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS on in CLI.
 - [0007 — Remove token budget](./0007-remove-token-budget.md) - token-budget mod, tb CLI, report skill removed; large results go to model whole or as core preview.
+- [0008 — Prompt cache lifetime](./0008-prompt-cache-lifetime.md) - Lane gets 1h only past tokscan break-even; main 1h + keep-alive tick on waits > 50 min; epic-ticket keeps cacheTtl 1h until plan weighting of 1h vs 5m writes is measured; no global subagentPromptCacheTtl.
