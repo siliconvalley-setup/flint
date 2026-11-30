@@ -64,7 +64,11 @@ Code intelligence for files no official LSP plugin covers: diagnostics after eac
 python3 -I tools/tokscan.py 2026-11-06
 ```
 
-- Prints per day: totals per token kind, weighted cost (units of base input price; model ratios from pricing page) + USD, row per session, top subagents, tool use per category, tool calls per request + runs of one-call read-only requests (batchable: 2nd and later of a run, with their cache read cost; dependent calls count too), Bash per program, largest tool results, files read 3+ times per session.
+- Prints one report for the day or range: totals per token kind, weighted cost (units of base input price; model ratios from pricing page) + USD, row per session, top subagents, tool use per category, tool calls per request + runs of one-call read-only requests (batchable: 2nd and later of a run, with their cache read cost; dependent calls count too), Bash per program, largest tool results, files read 3+ times per session.
+- Cache lifetime per lane (main, or agent type; local models left out). Rules: ADR [0008](../adr/0008-prompt-cache-lifetime.md).
+  - Cache writes by TTL vs requested TTL (`promptCacheRequested`); idle gaps ≤ 5 min / 5–60 min / > 60 min; warm and cold resumes; re-cached tokens.
+  - Cold under 60 min at 1h by cause: compaction, model switch, other.
+  - Cache cost now / if 5m / if 1h; ratio vs break-even.
 - Range `A..B` (local dates). `--compare A..B C..D` = deltas. `--json` = same data. `--no-prompts` hides prompt/input previews.
 - Reads `$CLAUDE_CONFIG_DIR` (or `~/.claude`) only, sends nothing.
 - Claude Code deletes transcripts after `cleanupPeriodDays` (default 30): run baseline compare before.

@@ -6,6 +6,7 @@ projects/*/*/subagents/*.jsonl, local files only, no network.
 
 Usage: python3 -I tools/tokscan.py [DAY | A..B] [--compare A..B C..D] [--json] [--no-prompts]
 Dates are local YYYY-MM-DD, ranges inclusive. Default: today.
+Cache lifetime section: flint ADR 0008.
 """
 import argparse
 import glob
@@ -62,6 +63,8 @@ KINDS = ('input', 'cache_write_5m', 'cache_write_1h', 'cache_read', 'output')
 READ_ONLY = {'read file', 'search', 'list'}
 # Bash programs that print and change nothing, besides the READ_ONLY categories.
 PRINT = {'echo', 'printf'}
+# Idle gap buckets for the cache lifetime section: under 5 min any TTL keeps the cache, over 60 min none does.
+GAPS = ((300, '<=5m'), (3600, '5-60m'), (float('inf'), '>60m'))
 
 
 def int_field(d, k):
@@ -252,7 +255,7 @@ def entries(path):
 def scan(cfg, lo, hi):
     reqs = {}  # message.id -> request; streamed lines repeat the id
     calls = {}  # tool_use id -> call
-    sessions, agents = {}, {}
+    sessions, agents, epoch = {}, {}, {}  # epoch: compactions seen so far per transcript
     for path, key, agent in transcripts(cfg):
         meta = {}
         if agent:
@@ -269,13 +272,15 @@ def scan(cfg, lo, hi):
                                           'first': lt, 'last': lt, 'compactions': 0, 'max_context': 0, 'prompt': ''})
             s['first'], s['last'] = min(s['first'], lt), max(s['last'], lt)
             m = e.get('message')
+            compact = e.get('isCompactSummary') or (e.get('type') == 'system' and e.get('subtype') == 'compact_boundary')
+            epoch[(key, agent)] = epoch.get((key, agent), 0) + bool(compact)
             if agent:
                 a = agents.setdefault((key, agent), {'session': key, 'agent': agent, 'type': meta.get('agentType') if isinstance(meta, dict) else None,
                                                      'description': meta.get('description') if isinstance(meta, dict) else None})
                 if not a['description'] and e.get('type') == 'user' and isinstance(m, dict) and isinstance(m.get('content'), str):
                     a['description'] = m['content'][:70].replace('\n', ' ')
             else:
-                if e.get('isCompactSummary') or (e.get('type') == 'system' and e.get('subtype') == 'compact_boundary'):
+                if compact:
                     s['compactions'] += 1
                 if (not s['prompt'] and e.get('type') == 'user' and not e.get('isMeta') and isinstance(m, dict)
                         and isinstance(m.get('content'), str) and not m['content'].startswith('<')):
@@ -295,8 +300,9 @@ def scan(cfg, lo, hi):
             if model == '<synthetic>':
                 continue
             mid = m.get('id') or e.get('uuid')
-            r = reqs.setdefault(mid, {'session': key, 'agent': agent, 'model': model, 'at': lt})
+            r = reqs.setdefault(mid, {'session': key, 'agent': agent, 'model': model, 'at': lt, 'epoch': epoch[(key, agent)]})
             r['tokens'] = tokens(m['usage'])  # last line of the stream wins
+            r['ttl'] = e.get('promptCacheRequested') if e.get('promptCacheRequested') in ('5m', '1h') else None
             r.setdefault('tools', []).extend(new)
             if not agent:
                 s['max_context'] = max(s['max_context'], sum(r['tokens'][k] for k in KINDS[:4]))
@@ -315,6 +321,64 @@ def add(acc, r):
     else:
         acc['unpriced_requests'] = acc.get('unpriced_requests', 0) + 1
     return acc
+
+
+def lifetime(reqs, agents):
+    """Cache lifetime per lane (main conversation, or agent type): writes by TTL, idle gaps, warm and cold
+    resumes, and the cache cost under 5m and under 1h. Gap = time between consecutive responses of one
+    transcript; cold = cache writes exceed cache reads after a gap over 5 min."""
+    lanes, prev, even = {}, {}, {}  # even: per lane [writes under 1h, 1h premium, saving per moved token]
+    for r in reqs.values():
+        if not r['model'].startswith('claude-'):
+            continue  # local model: no cache price
+        who, t = (r['session'], r['agent']), r['tokens']
+        lane = (agents[who]['type'] or '-') if r['agent'] else 'main'
+        _, _, _, r5, r1, rr, _ = price_row(r['model'])
+        w, rd = t['cache_write_5m'] + t['cache_write_1h'], t['cache_read']
+        c = lanes.setdefault(lane, {'requests': 0, 'written': {'5m': 0, '1h': 0}, 'requested': {}, 'mismatch': 0,
+                                    'gaps': {b: 0 for _, b in GAPS},
+                                    'resumes': {b: {'warm': 0, 'cold': 0, 'cold_at_1h': 0, 'recached': 0} for _, b in GAPS[1:]},
+                                    'cold_at_1h_causes': {'compaction': 0, 'model': 0, 'other': 0}, 'weighted': 0, 'if_5m': 0, 'if_1h': 0, 'at_stake': 0})
+        c['requests'] += 1
+        c['written']['5m'] += t['cache_write_5m']
+        c['written']['1h'] += t['cache_write_1h']
+        if r['ttl']:
+            c['requested'][r['ttl']] = c['requested'].get(r['ttl'], 0) + 1
+            c['mismatch'] += t['cache_write_1h' if r['ttl'] == '5m' else 'cache_write_5m'] > 0
+        c['weighted'] += r5 * t['cache_write_5m'] + r1 * t['cache_write_1h'] + rr * rd
+        c['if_5m'] += r5 * w + rr * rd
+        c['if_1h'] += r1 * w + rr * rd
+        # This request's TTL covers the gap after it: its ask, else its write.
+        ttl = r['ttl'] or ('1h' if t['cache_write_1h'] else '5m')
+        p, ttl_before = prev.get(who, (None, None))
+        prev[who] = (r, ttl)
+        moved, w1h = 0, w  # moved: tokens a 5–60 min gap turns from read (under 1h) to write (under 5m)
+        if p:
+            b = next(name for limit, name in GAPS if (r['at'] - p['at']).total_seconds() <= limit)
+            c['gaps'][b] += 1
+            if b != '<=5m':
+                x, cold = c['resumes'][b], w > rd
+                x['cold' if cold else 'warm'] += 1
+                x['recached'] += w if cold else 0
+                if b == '5-60m' and cold and ttl_before == '1h':
+                    x['cold_at_1h'] += 1  # not TTL expiry: cold under either TTL
+                    why = 'compaction' if r['epoch'] != p['epoch'] else 'model' if r['model'] != p['model'] else 'other'
+                    c['cold_at_1h_causes'][why] += 1
+                elif b == '5-60m' and cold:
+                    # shortcut: whole write counts as re-cached, the new turn's delta too; upgrade if small lanes look off
+                    moved, w1h = w, 0
+                    c['if_1h'] -= (r1 - rr) * w
+                elif b == '5-60m' and ttl_before == '1h':
+                    moved = rd
+                    c['if_5m'] += (r5 - rr) * rd
+        c['at_stake'] += moved
+        # Break-even: 1h pays when at_stake / writes under 1h > (r1 - r5) / (r5 - rr), weights averaged over writes.
+        e = even.setdefault(lane, [0, 0, 0])
+        e[0], e[1], e[2] = e[0] + w1h, e[1] + (r1 - r5) * w1h, e[2] + (r5 - rr) * w1h
+    for lane, (w1h, premium, saving) in even.items():
+        lanes[lane]['ratio'] = lanes[lane]['at_stake'] / w1h if w1h else None
+        lanes[lane]['break_even'] = premium / saving if saving else None
+    return lanes
 
 
 def report(reqs, sessions, agents, calls, lo, hi):
@@ -365,7 +429,7 @@ def report(reqs, sessions, agents, calls, lo, hi):
             'ratios': {m: dict(zip(('row', 'usd_per_mtok', 'usd_per_mtok_over_100k', 'cache_write_5m', 'cache_write_1h', 'cache_read', 'output'), price_row(m))) for m in models},
             'totals': totals, 'models': models, 'sessions': rows,
             'subagents': sorted((a for a in agents.values() if a.get('requests')), key=by_cost)[:10],
-            'categories': categories, 'bash': programs, 'batching': batching,
+            'categories': categories, 'bash': programs, 'batching': batching, 'cache': lifetime(reqs, agents),
             'largest': [{k: c[k] for k in ('chars', 'images', 'session', 'tool', 'input')}
                         for c in sorted(calls, key=lambda c: -c['chars'])[:10]],
             'rereads': [{'session': k[0], 'path': k[1], 'count': v} for k, v in sorted(reads.items(), key=lambda kv: -kv[1]) if v >= 3]}
@@ -384,6 +448,11 @@ def flat(rep):
     b = rep['batching']
     f['requests with 1 tool'] = b['tools_per_request'].get('1', 0)
     f['batchable requests'], f['batchable cache read weighted'] = b['batchable_requests'], b['batchable_cache_read_weighted']
+    for lane, c in sorted(rep['cache'].items()):
+        f[f'cache {lane} requests'] = c['requests']
+        f[f'cache {lane} cold 5-60m'], f[f'cache {lane} cold >60m'] = c['resumes']['5-60m']['cold'], c['resumes']['>60m']['cold']
+        f[f'cache {lane} re-cached'] = sum(x['recached'] for x in c['resumes'].values())
+        f[f'cache {lane} weighted'], f[f'cache {lane} if 5m'], f[f'cache {lane} if 1h'] = c['weighted'], c['if_5m'], c['if_1h']
     return f
 
 
@@ -440,6 +509,19 @@ def render(rep):
                  [(k, b['tools_per_request'][k]) for k in sorted(b['tools_per_request'])])
     out.append(f"runs of one-call read-only requests: {b['read_runs']} runs, {b['batchable_requests']} batchable requests, "
                f"cache read {num(b['batchable_cache_read_weighted'])} weighted (dependent calls count too)")
+    ratio = lambda v: '-' if v is None else f'{v:.2f}'
+    out += table('CACHE LIFETIME by lane', [('lane', -26), ('req', 6), ('cw 5m', 13), ('cw 1h', 13), ('asked', -11), ('mismatch', 8),
+                                            ('gap<=5m', 7), ('5-60m', 6), ('>60m', 5), ('warm', 5), ('cold', 5), ('cold@1h', 7), ('why c/m/?', 9),
+                                            ('warm>60', 7), ('cold>60', 7), ('re-cached', 13), ('weighted', 13), ('if 5m', 13),
+                                            ('if 1h', 13), ('ratio', 6), ('break-even', 10)],
+                 [(lane, c['requests'], num(c['written']['5m']), num(c['written']['1h']),
+                   ' '.join(f'{k}:{v}' for k, v in sorted(c['requested'].items())) or '-', c['mismatch'],
+                   *c['gaps'].values(), *(c['resumes']['5-60m'][k] for k in ('warm', 'cold', 'cold_at_1h')), '/'.join(map(str, c['cold_at_1h_causes'].values())),
+                   c['resumes']['>60m']['warm'], c['resumes']['>60m']['cold'], num(sum(x['recached'] for x in c['resumes'].values())),
+                   num(c['weighted']), num(c['if_5m']), num(c['if_1h']), ratio(c['ratio']), ratio(c['break_even']))
+                  for lane, c in sorted(rep['cache'].items(), key=lambda kv: -kv[1]['weighted'])])
+    out.append('gap = between responses of one transcript; warm/cold after 5-60 min, cold = writes > reads; cold@1h = cold though '
+               '1h covered the gap (not expiry), why = compaction/model switch/other; weighted = cache tokens only; ratio = 5-60 min tokens the TTL decides / writes under 1h; 1h pays when ratio > break-even')
     out += table('BASH by program (top 20)', [('program', -14), ('calls', 6), ('result chars', 13), ('~tokens', 11), ('category', -12)],
                  [(p, c['calls'], num(c['chars']), num(c['tokens']), BASH_CATEGORY.get(p, 'other')) for p, c in sorted(rep['bash'].items(), key=lambda kv: -kv[1]['chars'])[:20]])
     out += table('LARGEST TOOL RESULTS', [('chars', 9), ('img', 3), ('session', -8), ('tool', -22), ('input', -70)],
@@ -456,7 +538,7 @@ def render_compare(rep):
     for k, d in rep['delta'].items():
         pct = f'{d / fa[k] * 100:+.0f}%' if d is not None and fa[k] else ''
         rows.append((k, num(fa[k]), num(fb[k]), num(d, signed=True), pct))
-    head = [('metric', -24), (f'{a[0]}..{a[1]}', 22), (f'{b[0]}..{b[1]}', 22), ('delta', 16), ('%', 7)]
+    head = [('metric', -max([24] + [len(k) for k in rep['delta']])), (f'{a[0]}..{a[1]}', 22), (f'{b[0]}..{b[1]}', 22), ('delta', 16), ('%', 7)]
     return '\n'.join([f"tokscan compare  weighted = units of base input price  source {rep['a']['pricing']}"] + table('', head, rows)[1:])
 
 

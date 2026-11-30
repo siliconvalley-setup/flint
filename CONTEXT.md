@@ -52,3 +52,8 @@ Glossary only. No implementation details.
   finds and resumes its handoff.
 - **meter** — the in-session notes on main-thread context size: a warning,
   then an order to hand off.
+- **lane** — one stream of model requests for cache accounting: the main
+  conversation, or one agent type. `tokscan` reports cache lifetime per lane.
+- **keep-alive tick** — a background `sleep 3000` an agent arms during a wait
+  that may pass 50 min; its wake turn keeps the 1h prompt cache warm
+  (ADR [0008](docs/adr/0008-prompt-cache-lifetime.md)).
