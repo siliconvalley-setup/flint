@@ -1,5 +1,9 @@
 # Update Log
 
+## 2026-12-01
+- **env trim**: `env.sh` drops `MAX_THINKING_TOKENS=32000`, `CLAUDE_CODE_SUBAGENT_EFFORT=medium`, `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1`, `CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS=1`: Claude Code defaults rule (built-in git instructions and Plan agent back; custom `agents/Explore.md` still shadows built-in Explore). `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH` 200 → 1000. Next `./install.sh` prunes the dropped keys from `settings.json` `env`. Installer tests probe `BASH_MAX_OUTPUT_LENGTH` instead.
+- **output style ACF**: `output-styles/caveman.md` removed; `acf.md` frontmatter `name: caveman` → `name: ACF` (matches default `outputStyle: ACF`).
+
 ## 2026-11-29
 - **ripgrep rule, review fixes**: `rules/ripgrep.md` reworded after a fact-check of the merged text on rg 16.0.0 (0 claims refuted, 4 partly true, 3 misleading): NUL-byte file (search stops at the NUL; silent only when no hit came first), `-o` cut marker, lone `]`/`}` are literal, `.` crosses lines only under `-U` with `(?s)` or `--multiline-dotall`, `--in0` examples gain `-H` and `git diff HEAD`, a glob with `/` needs `**/` under an absolute path. Trimmed: config flag line (the config file is the source), `-L`/`-h`/`-s` meanings, `--type-list`, `--stats`. Header: five items need rg ≥ 16; it no longer says all syntax is 16.0.0.
 - **ripgrep rule**: new `rules/ripgrep.md` (`<important if>` on file search), written for ripgrep 16: call shape (always a path: Bash stdin can be a socket, rg then reads stdin and hangs), `--in`/`--in0` path lists, `-G`, `--max-bytes`, grep habits that break, regex dialect, scope, output caps, 0-hit recheck. The 6 rg bullets of `rules/available_tools.md` **Files & code** moved there. Every claim run against rg 16.0.0. Chat derivados unchanged (no rg text). New rule file: `./install.sh` links it.

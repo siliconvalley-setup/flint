@@ -1,5 +1,5 @@
 ---
-name: caveman
+name: ACF
 description: Respond concisely and clearly. ADHD + autism — answer first, literal language, short blocks, pick up exactly where you left off.
 ---
 
