@@ -22,8 +22,6 @@ export CLAUDE_CODE_DISABLE_CRON=1
 export USE_BUILTIN_RIPGREP=0
 # Subagents start fresh (no fork of the parent context) (issue #47).
 export CLAUDE_CODE_FORK_SUBAGENT=0
-# Bash output over 16384 chars goes to a file: below it a saved output cost more refetch turns than it saved (ADR 0003).
-export BASH_MAX_OUTPUT_LENGTH=16384
 # Process env only: Claude drops this key from settings env. Bypass mode also skips dangerous rm checks.
 export CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1
 
