@@ -8,7 +8,7 @@
 # size. The countdown ticks via statusLine.refreshInterval (seed + mirror set it).
 # Last-turn cache split (context_window.current_usage): hit = read/(read+write),
 # ccstatusline's turn scope — a low hit shows a cache rewrite at once.
-# (caveman, the style ruleset, is a hook with no state — nothing to badge.)
+# (The style ruleset, flint.md, is a hook with no state — nothing to badge.)
 #
 # Format: one line, " │ " between segments, short dim labels, colored values, no
 # emoji. Detail shows only when actionable (cold → rewrite cost; hit when cacheable).
