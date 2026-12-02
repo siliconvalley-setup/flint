@@ -2,7 +2,7 @@
 # brainstorm companion suite: skills/brainstorming/scripts start-server.sh /
 # stop-server.sh seam. Starts a real server in a temp project, fetches with and
 # without the session key, stops it. Needs bash, node, curl; test.sh skips the
-# suite on Windows and without node (docs/testing.md).
+# suite on Windows and without node or curl (docs/testing.md).
 # Usage: sh test/companion_test.sh   (prints ok/FAIL lines, exits 1 on any FAIL)
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -41,7 +41,7 @@ grep -q 'Waiting for the agent' "$P/wait.html"; ck $? "21 waiting page with the 
 printf '<h2>Pick a layout</h2>\n<div class="options"><div class="option" data-choice="a" onclick="toggleSelect(this)">A</div></div>\n' > "$SCREEN/layout.html"
 C -b "$P/jar" "$BASE" > "$P/frame.html"
 grep -q 'Pick a layout' "$P/frame.html" && grep -q 'toggleSelect' "$P/frame.html"; ck $? "21 fragment served in the frame"
-! grep -qi -e primeradiant -e superpowers "$P/wait.html" "$P/frame.html"; ck $? "21 no primeradiant, no superpowers branding"
+[ -s "$P/wait.html" ] && [ -s "$P/frame.html" ] && ! grep -qi -e primeradiant -e superpowers "$P/wait.html" "$P/frame.html"; ck $? "21 no primeradiant, no superpowers branding"
 
 # 3: no key, wrong key -> 403.
 C -o /dev/null -w '%{http_code}' "$BASE" | grep -qx 403; ck $? "21 request without the key refused"

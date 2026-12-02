@@ -238,16 +238,16 @@ ck "$RC" "20 skill-drift suite"; [ "$RC" -eq 0 ] || cat "$FX/drift.out"
 
 # 21: brainstorm companion suite (skills/brainstorming/scripts start/stop seam).
 # Starts a real node server: skipped where the Git Bash background path is
-# untested (no Windows runner) and where node is missing.
+# untested (no Windows runner) and where node or curl is missing.
 case "$(uname -s 2>/dev/null)" in
     MINGW*|MSYS*|CYGWIN*)
         echo "ok  21 companion suite (skipped: launcher foregrounds on Git Bash, no Windows runner)" ;;
     *)
-        if command -v node >/dev/null 2>&1; then
+        if command -v node >/dev/null 2>&1 && command -v curl >/dev/null 2>&1; then
             sh test/companion_test.sh > "$FX/companion.out" 2>&1; RC=$?
             ck "$RC" "21 companion suite"; [ "$RC" -eq 0 ] || cat "$FX/companion.out"
         else
-            echo "ok  21 companion suite (skipped: node not on PATH)"
+            echo "ok  21 companion suite (skipped: node or curl not on PATH)"
         fi ;;
 esac
 
