@@ -30,7 +30,7 @@ teach                          mattpocock/skills          skills/productivity/te
 to-questionnaire               mattpocock/skills          skills/productivity/to-questionnaire              321658273cb1  sync
 wait-what                      mattpocock/skills          skills/productivity/wait-what                     d80fa0f4ebe0  sync
 writing-for-agents             mattpocock/skills          skills/productivity/writing-for-agents            321658273cb1  sync
-agent-browser                  vercel-labs/agent-browser  skills/agent-browser                              4f2b61ad674e  fork
+agent-browser                  vercel-labs/agent-browser  skills/agent-browser                              121b93bfa380  fork
 playwright-cli                 microsoft/playwright-cli   skills/playwright-cli                             bca79d3697a7  sync
 ast-grep                       ast-grep/agent-skill       ast-grep/skills/ast-grep                          0613dc7f82bb  sync
 humanizer                      blader/humanizer           .                                                 a32f24407364  sync
