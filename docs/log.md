@@ -1,5 +1,8 @@
 # Update Log
 
+## 2026-12-02
+- **CI ubuntu only**: `ci.yml` drops `macos-latest` and `windows-latest` (owner: runners queued up to 30 min for a 20-30 s suite). `AGENTS.md`, `docs/testing.md`, `README.md` updated; [ADR 0002](adr/0002-windows-git-bash-required.md) amended: Windows Git Bash path untested in CI. macOS = local `sh test/test.sh`.
+
 ## 2026-12-01
 - **brainstorming skill** (#177, [ADR 0009](adr/0009-brainstorming-front-door.md)): new `skills/brainstorming/`, `fork` of obra/superpowers `skills/brainstorming` @ `22f0b46` (MIT `LICENSE` with the upstream notice in the skill dir). Upstream conversation kept; hand-off by size into `implement`, `to-spec` + `to-tickets`, or the owner's `/implement-spec` / `/wayfinder` (routes in the ADR); project drafts wait in `.brainstorm/<topic>-spec.md` until approval. HARD-GATE names the mattpocock skills that count as building. Spike → `prototype`, recon → Explore / `research`, terms → `domain-modeling`. Visual companion left out (#178). Manifest line `fork`; tools doc fork list.
 - **Agent skills setup** (`/setup-matt-pocock-skills`): `CONTEXT.md` → `GLOSSARY.md` (`git mv`; links in `AGENTS.md`, `docs/index.md`; log history unchanged). New `docs/agents/` (`issue-tracker.md` GitHub, `triage-labels.md` defaults, `domain.md` single-context, `index.md`). `CLAUDE.md` gains `## Agent skills`. GitHub labels `needs-triage`, `needs-info`, `ready-for-human` created. `docs/config/index.md` tools line gains skill-drift.
