@@ -13,7 +13,7 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:26:14Z }
 sh test/test.sh   # must end ALL PASS
 ```
 
-CI: same matrix on ubuntu/macos/windows + shellcheck, `timeout-minutes: 10`. Windows runner = only Windows coverage (Git Bash path). Never skip test there without printed `(skipped: reason)` line.
+CI: `test/test.sh` on ubuntu + shellcheck, `timeout-minutes: 10`. macOS and Windows runners removed 2026-12-02 (queue wait up to 30 min for a 20-30 s suite). macOS coverage = local `sh test/test.sh` before ship. Windows (Git Bash path) has no automated coverage: keep Windows skips printed as `(skipped: reason)` and the Windows traps below in mind.
 
 ## Matrix (`test/test.sh`)
 
