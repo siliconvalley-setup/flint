@@ -4,7 +4,7 @@ flint = operator's Claude Code config repo + always-on style core. Every trap in
 
 ## Every task
 
-- Procedure: [CONTRIBUTING.md](CONTRIBUTING.md). Terms: [CONTEXT.md](CONTEXT.md).
+- Procedure: [CONTRIBUTING.md](CONTRIBUTING.md). Terms: [GLOSSARY.md](GLOSSARY.md).
 - Before ship: `sh test/test.sh` must end `ALL PASS`. CI = ubuntu/macos/windows + shellcheck.
 - Docs index: [docs/index.md](docs/index.md). Code and docs disagree → code wins; fix doc in same change.
 

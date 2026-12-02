@@ -1,4 +1,4 @@
-# CONTEXT — ubiquitous language
+# GLOSSARY — ubiquitous language
 
 Glossary only. No implementation details.
 
