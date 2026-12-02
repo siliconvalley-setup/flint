@@ -1,6 +1,6 @@
 ---
 name: brainstorming
-description: "Find out what the user wants and why before anything gets built: one question at a time, approaches, approval gate, then hand-off by size to implement, to-spec or wayfinder. Use when a build, create, add or change request leaves something non-trivial open, or the user asks to brainstorm or for a design discussion."
+description: "Find out what the user wants and why before anything gets built, then route the approved design into the build chain. Use when a build, create, add or change request leaves something non-trivial open, or the user asks to brainstorm or for a design discussion."
 ---
 
 # Brainstorming
@@ -286,12 +286,15 @@ commands for your human partner to type. End by telling them the
 command; never call either through the Skill tool.
 
 - **A small change:** invoke `implement` with the approved short design.
-- **A project:** invoke `to-spec` to publish the approved draft
-  unchanged (it applies `ready-for-agent`, which is why the draft waits
-  for approval), then `to-tickets` on the published spec. End with:
-  "run `/implement-spec <spec number>`".
-- **Bigger than one session:** end with "run `/wayfinder`", plus the
-  destination paragraph to give it.
+- **A project:** invoke `to-spec` and name the approved draft as the
+  spec to publish: its sections go out as approved, and its Testing
+  Decisions answer the seam check. `to-spec` applies `ready-for-agent`,
+  which is why the draft waits for approval. Then invoke `to-tickets` on
+  the published spec. End with: "run `/implement-spec <spec number>`".
+- **Bigger than one session:** end with the destination paragraph for
+  them to correct and give to `/wayfinder`, and "run `/wayfinder`".
+- **Non-software work:** the approved design file is the result. Say
+  where it is, then do what it describes through the normal workflow.
 
 The issue tracker and triage label vocabulary should have been provided
 to you. If not, before a project or bigger hand-off, tell them to run
