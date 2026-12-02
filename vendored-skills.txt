@@ -31,7 +31,7 @@ to-questionnaire               mattpocock/skills          skills/productivity/to
 wait-what                      mattpocock/skills          skills/productivity/wait-what                     d80fa0f4ebe0  sync
 writing-for-agents             mattpocock/skills          skills/productivity/writing-for-agents            321658273cb1  sync
 agent-browser                  vercel-labs/agent-browser  skills/agent-browser                              4f2b61ad674e  fork
-playwright-cli                 microsoft/playwright-cli   skills/playwright-cli                             72735e570555  sync
+playwright-cli                 microsoft/playwright-cli   skills/playwright-cli                             bca79d3697a7  sync
 ast-grep                       ast-grep/agent-skill       ast-grep/skills/ast-grep                          affe2b9b7c60  sync
 humanizer                      blader/humanizer           .                                                 fbdde4cd8075  sync
 okf-open-knowledge-format      fabricioctelles/skills     skills/okf-open-knowledge-format                  875f4993cf68  sync
