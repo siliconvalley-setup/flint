@@ -1,6 +1,7 @@
 # Update Log
 
 ## 2026-12-01
+- **agent-browser fork review** (vercel-labs/agent-browser `4f2b61a` → `121b93b`): 2 upstream commits change only the specialized-skill list (`protected-vercel-deployments` → `vercel`, new `modern-web-guidance`). flint fork lists only `skills get core`: nothing taken, base bumped.
 - **Sync ast-grep/agent-skill** (base `affe2b9` → `0613dc7`): SKILL.md gains `### Online documentation` (`llms.txt` index, `llms-full.txt` search-only). flint description kept. No conflict.
 - **Sync blader/humanizer** (base `fbdde4c` → `a32f244`, v3 → v4.0.0): SKILL.md, AGENTS.md, README.md, `scripts/validate-package.py` merged. Conflict on frontmatter only: flint frontmatter kept (`disable-model-invocation`, short description, no license/metadata). `validate-package.py` needs upstream package files (plugin manifests, CHANGELOG) absent here: fails before and after.
 - **Sync microsoft/playwright-cli** (base `72735e5` → `bca79d3`, CLI 0.1.25): 7 upstream commits. SKILL.md gains emulation, recording, `find`, `mousewheel`, isolated tabs, WebMCP; new `references/pr-attachments.md`; 6 references merged. Conflict on frontmatter only: flint `description` kept, upstream `allowed-tools` taken (`npx`/`npm` wildcards narrowed to `npx playwright`). Commands checked against installed `playwright-cli --help`.
