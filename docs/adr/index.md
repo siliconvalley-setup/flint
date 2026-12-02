@@ -8,3 +8,4 @@
 - [0006 — Install guard](./0006-install-guard.md) - No Bash, Edit or Read permission rules; install-guard mod asks the human for new stacks only; EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS on in CLI.
 - [0007 — Remove token budget](./0007-remove-token-budget.md) - token-budget mod, tb CLI, report skill removed; large results go to model whole or as core preview.
 - [0008 — Prompt cache lifetime](./0008-prompt-cache-lifetime.md) - Lane gets 1h only past tokscan break-even; main 1h + keep-alive tick on waits > 50 min; epic-ticket keeps cacheTtl 1h until plan weighting of 1h vs 5m writes is measured; no global subagentPromptCacheTtl.
+- [0009 — Brainstorming fronts the mattpocock chain](./0009-brainstorming-front-door.md) - Forked `brainstorming` finds intent and gates approval, then hands off by size to `implement`, `to-spec` + `to-tickets`, or the owner's `/implement-spec` / `/wayfinder`; all glue lives in the fork and the rule, never in `sync` skills.

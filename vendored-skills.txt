@@ -35,3 +35,4 @@ playwright-cli                 microsoft/playwright-cli   skills/playwright-cli 
 ast-grep                       ast-grep/agent-skill       ast-grep/skills/ast-grep                          0613dc7f82bb  sync
 okf-open-knowledge-format      fabricioctelles/skills     skills/okf-open-knowledge-format                  875f4993cf68  sync
 tailwind-best-practices        evilmartians/agent-skills  skills/tailwind-best-practices                    fc5e28374145  sync
+brainstorming                  obra/superpowers           skills/brainstorming                              22f0b463e7a5  fork
