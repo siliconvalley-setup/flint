@@ -19,7 +19,7 @@ Native `WebSearch`/`WebFetch` removed. Web = `ctx7`, `firecrawl`, browser search
 - Before the first web call of a session, and on any web error: load skill **web-search** (route, query, pace, errors, browser steps).
 - Research of ≥ 3 searches or ≥ 3 pages, a comparison, or an opinion survey → agent `web-research`: one question per agent, ≤ 2 at once (shared search cap). Prompt = JSON request (skill **web-search**, **web-research/v1**): `mode` `research`, or `search` (depth `serp` = clean SERP, `read` = + passages); add queries that already failed, relevant memory facts; no bridge state, no caps. 1 search + 1 page → inline.
 - `web-research` result = hypothesis until `python3 -I ~/.claude/skills/web-search/validate.py check <dir>/result.json` exits 0. Exit 1 → `SendMessage` the failure list to the same agent once; still failing → use only what passes, tell the human.
-- Render checks, WebKit, Playwright tests: skill **playwright-cli**.
+- Render check after a render-code edit: `ocr-render-check <url>` (skill **toolchain-installed**, visual.md). WebKit, Playwright tests: skill **playwright-cli**.
 
 ## Other CLIs
 **Never use for tasks that result in charges without explicit authorization.**
