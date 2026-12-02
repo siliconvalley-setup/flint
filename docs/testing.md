@@ -28,6 +28,7 @@ CI: same matrix on ubuntu/macos/windows + shellcheck, `timeout-minutes: 10`. Win
 | tokscan suite | `test/tokscan_test.sh`: shell-built fixture transcripts, asserts `--json` + text |
 | 18 web-research guard | `skills/web-search/guard.sh` verdicts per command class (validator command allowed, + separator denied), fail-closed paths, stdin held open |
 | 19 validator suite | `test/validate_test.sh`: `skills/web-search/validate.py stamp\|check` on shell-built results, relative paths (Windows python). Live eval (not CI): `test/web-research-eval/` cases + `score.py` |
+| 20 skill-drift suite | `test/skill_drift_test.sh`: `tools/skill-drift.py` on a local upstream repo: check behind/current, sync keeps flint edit + adds new file + bumps base, conflict markers, fork and unknown skill refused, repo-root skill adds no repo files, moved upstream dir exits 2 |
 
 ## Installer tests
 

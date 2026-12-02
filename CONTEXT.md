@@ -43,6 +43,9 @@ Glossary only. No implementation details.
 - **external plugin** — a Claude Code plugin fetched from another repo
   (`external-plugins.txt`) into `.cache/plugins/`, loaded in place globally
   or in one project.
+- **vendored skill** — a skill copied from another repo into `skills/<name>/`,
+  edited here, tracked in `vendored-skills.txt` (base commit, `sync` or `fork`);
+  not the consumer's vendored copy of the ruleset.
 - **handoff** — a document that lets a new session continue a work line with
   no access to the old session. One per work line; open until the owner
   closes it.

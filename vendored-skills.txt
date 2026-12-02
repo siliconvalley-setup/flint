@@ -1,0 +1,38 @@
+# Skills copied from other repos into skills/<skill>/. tools/skill-drift.py
+# reads this file: `check` lists upstream commits since base, `sync` merges them.
+# Format: <skill> <github owner/repo> <dir in repo, . = repo root> <base commit> <mode>
+#   base = upstream commit the copy matches, before flint's own edits
+#   mode = sync (take upstream changes) | fork (flint rewrote it: review by hand)
+ask-matt                       mattpocock/skills          skills/engineering/ask-matt                       954ee7fd7f19  sync
+code-review                    mattpocock/skills          skills/engineering/code-review                    7739eaed7f8f  sync
+codebase-design                mattpocock/skills          skills/engineering/codebase-design                7739eaed7f8f  sync
+diagnosing-bugs                mattpocock/skills          skills/engineering/diagnosing-bugs                f3fc5632f401  sync
+domain-modeling                mattpocock/skills          skills/engineering/domain-modeling                d80fa0f4ebe0  sync
+grill-with-docs                mattpocock/skills          skills/engineering/grill-with-docs                447ca7087202  sync
+implement                      mattpocock/skills          skills/engineering/implement                      6d6a5b9072f4  sync
+implement-spec                 mattpocock/skills          skills/engineering/implement-spec                 a496f5513d4a  sync
+improve-codebase-architecture  mattpocock/skills          skills/engineering/improve-codebase-architecture  7739eaed7f8f  sync
+pr                             mattpocock/skills          skills/engineering/pr                             e484a8095543  sync
+prototype                      mattpocock/skills          skills/engineering/prototype                      321658273cb1  sync
+research                       mattpocock/skills          skills/engineering/research                       7739eaed7f8f  fork
+retro                          mattpocock/skills          skills/engineering/retro                          a7d038f6bf7f  sync
+setup-matt-pocock-skills       mattpocock/skills          skills/engineering/setup-matt-pocock-skills       59db609eb1e1  sync
+tdd                            mattpocock/skills          skills/engineering/tdd                            3f599139104d  sync
+to-spec                        mattpocock/skills          skills/engineering/to-spec                        5c89081d4bbe  sync
+to-tickets                     mattpocock/skills          skills/engineering/to-tickets                     9e2abf8611a3  sync
+triage                         mattpocock/skills          skills/engineering/triage                         d80fa0f4ebe0  sync
+wayfinder                      mattpocock/skills          skills/engineering/wayfinder                      7739eaed7f8f  sync
+wizard                         mattpocock/skills          skills/engineering/wizard                         49dd158d1076  sync
+grill-me                       mattpocock/skills          skills/productivity/grill-me                      fcf0071560d3  sync
+grilling                       mattpocock/skills          skills/productivity/grilling                      7739eaed7f8f  sync
+handoff                        mattpocock/skills          skills/productivity/handoff                       0f5e033ebc47  fork
+teach                          mattpocock/skills          skills/productivity/teach                         ad5400b930b2  sync
+to-questionnaire               mattpocock/skills          skills/productivity/to-questionnaire              321658273cb1  sync
+wait-what                      mattpocock/skills          skills/productivity/wait-what                     d80fa0f4ebe0  sync
+writing-for-agents             mattpocock/skills          skills/productivity/writing-for-agents            321658273cb1  sync
+agent-browser                  vercel-labs/agent-browser  skills/agent-browser                              4f2b61ad674e  fork
+playwright-cli                 microsoft/playwright-cli   skills/playwright-cli                             72735e570555  sync
+ast-grep                       ast-grep/agent-skill       ast-grep/skills/ast-grep                          affe2b9b7c60  sync
+humanizer                      blader/humanizer           .                                                 fbdde4cd8075  sync
+okf-open-knowledge-format      fabricioctelles/skills     skills/okf-open-knowledge-format                  875f4993cf68  sync
+tailwind-best-practices        evilmartians/agent-skills  skills/tailwind-best-practices                    fc5e28374145  sync

@@ -1,7 +1,7 @@
 ---
 type: Component
 title: Mods and tools
-description: handoff mod, sleep-guard mod, install-guard mod, lsp mod, TokenEconomizer plugin, tokscan cost report — requirements and use.
+description: handoff mod, sleep-guard mod, install-guard mod, lsp mod, TokenEconomizer plugin, tokscan cost report, skill-drift upstream sync — requirements and use.
 tags: [config, mods, tools]
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:26:14Z }
@@ -57,6 +57,24 @@ Code intelligence for files no official LSP plugin covers: diagnostics after eac
 - External plugin, target `global` (`external-plugins.txt`): loaded in place from `.cache/plugins/TokenEconomizer/plugin` as `tokeneconomizer@inline`. Every `./install.sh` pulls GitHub HEAD. Reason: manifest pins `"version": "0.1.0"`, so a marketplace copy never updates.
 - State in `~/.tokeneconomizer/`, outside every plugin dir: survives the move.
 - Old marketplace copy (`tokeneconomizer@tokeneconomizer`): not uninstalled. Prune drops flint's `enabledPlugins` entry and marketplace; same-named `@inline` replaces it.
+
+## Vendored skill sync (`tools/skill-drift.py`)
+
+`vendored-skills.txt` = one line per skill copied from another repo: skill, `owner/repo`, dir in repo (`.` = repo root), base commit, mode.
+
+```sh
+python3 -I tools/skill-drift.py check [skill ...]
+python3 -I tools/skill-drift.py sync <skill>
+```
+
+- `check`: upstream commits since base that touch the copy's files, plus new upstream files. Exit 1 = some skill behind (fork lines count too).
+- `sync`: 3-way merge per file (flint copy, base, upstream HEAD): flint edits stay. New upstream files added (not for a repo-root skill: root holds repo files). Base in manifest → upstream HEAD.
+- Conflict → `<<<<<<< flint` markers in the named file, exit 1, base still bumped: resolve before commit.
+- Exit 2 = error (git failure, bad manifest line, skill dir gone upstream), nothing written.
+- `fork` = flint rewrote it (`handoff`, `agent-browser`, `research`): `sync` refused. Read upstream commits, take what applies by hand, set base to upstream HEAD.
+- Clones in `.cache/upstream/` (blobless, history kept). Network: one `git fetch` per repo per run.
+- One PR per upstream repo (owner decision 2026-12-01).
+- Base wrong → `check` lists commits already in the copy, `sync` re-applies them as conflicts. Base = upstream commit whose files differ least from the copy.
 
 ## Cost report (`tools/tokscan.py`)
 
