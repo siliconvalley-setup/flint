@@ -2,7 +2,8 @@
 <important if="you are writing or changing code">
 # Coding
 
-You must read and apply the "ponytail" skill during this session: https://raw.githubusercontent.com/DietrichGebert/ponytail/refs/heads/main/.agents/rules/ponytail.md
+**You must webfech, read and apply the "ponytail" rules when coding:**
+https://raw.githubusercontent.com/DietrichGebert/ponytail/refs/heads/main/.agents/rules/ponytail.md
 
 ## Important rules:
 - Never use git add . or git add -A.
