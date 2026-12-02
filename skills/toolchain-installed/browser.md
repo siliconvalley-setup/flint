@@ -14,13 +14,13 @@
 | Task | Tool |
 |---|---|
 | Interact, explore, dev server (HMR) | `agent-browser` |
-| Render check, Lighthouse, WebKit | `playwright-cli` |
+| Lighthouse, WebKit | `playwright-cli` |
 | Find pages | `firecrawl search`; fallback chain: skill **web-search** |
 | Read page | `firecrawl scrape <url>` |
 | Read markdown or `llms.txt` docs | `agent-browser read <url>` |
 | Library docs | `ctx7 docs` |
 | Crawl site, list URLs, JSON by schema | `firecrawl` |
-| Layout broken after edit? | `playwright-cli` screenshots at 375 + 1440 wide, plus DOM check for clipped or overflowing elements |
+| Layout broken after edit? | `ocr-render-check <url>` ([visual.md](visual.md)) |
 
 ## playwright-cli
 - Load skill **playwright-cli** first.
