@@ -33,6 +33,6 @@ writing-for-agents             mattpocock/skills          skills/productivity/wr
 agent-browser                  vercel-labs/agent-browser  skills/agent-browser                              4f2b61ad674e  fork
 playwright-cli                 microsoft/playwright-cli   skills/playwright-cli                             bca79d3697a7  sync
 ast-grep                       ast-grep/agent-skill       ast-grep/skills/ast-grep                          affe2b9b7c60  sync
-humanizer                      blader/humanizer           .                                                 fbdde4cd8075  sync
+humanizer                      blader/humanizer           .                                                 a32f24407364  sync
 okf-open-knowledge-format      fabricioctelles/skills     skills/okf-open-knowledge-format                  875f4993cf68  sync
 tailwind-best-practices        evilmartians/agent-skills  skills/tailwind-best-practices                    fc5e28374145  sync
