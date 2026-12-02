@@ -1,6 +1,7 @@
 # Update Log
 
 ## 2026-12-02
+- **brainstorming visual companion** (#178): `skills/brainstorming/scripts/` (server, launcher, stopper, client helper, frame template) and `visual-companion.md` copied from obra/superpowers @ `22f0b46`. Removed: brand banner, `primeradiant.com` logo fetch, superpowers version read, telemetry env list; session key kept. Sessions in `<project>/.brainstorm/` (`.gitignore` gains `.brainstorm/`, also covers draft specs). Guide: Claude Code launch only, script paths `${CLAUDE_SKILL_DIR}/scripts/` (Claude Code expands it only in SKILL.md: the guide says so). SKILL.md: offer next to Show, don't tell and Play It Back, `## Visual Companion` (just-in-time offer as its own message, per-question test, visual choice without real code → companion, stack/data/running logic → `prototype`). Test part 21 (`test/companion_test.sh`); CI shellcheck lists it and the two companion scripts.
 - **CI ubuntu only**: `ci.yml` drops `macos-latest` and `windows-latest` (owner: runners queued up to 30 min for a 20-30 s suite). `AGENTS.md`, `docs/testing.md`, `README.md` updated; [ADR 0002](adr/0002-windows-git-bash-required.md) amended: Windows Git Bash path untested in CI. macOS = local `sh test/test.sh`.
 
 ## 2026-12-01

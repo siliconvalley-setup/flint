@@ -173,7 +173,17 @@ next one. This is for how it gets built; for what they want, get them
 describing first.
 
 **Show, don't tell.** Whenever seeing would help more than reading,
-sketch it in text: a few lines of what they'd see.
+sketch it in text: a few lines of what they'd see. Offer the visual
+companion (below) when the look itself is theirs to decide:
+
+- something they'll look at: a screen, a page, a printout, a sign
+- a layout or arrangement: of a screen, a room, a schedule
+- a flow or a sequence of steps
+- options that would look different from each other
+- a structure that's easier to see than read: a diagram, a timeline, a map
+
+Once they've accepted, use it for mockups to react to and side-by-side
+options they can click.
 
 **Spike to feel things out.** Agentic work is waterfall, but very, very
 fast. A quick throwaway build is often the cheapest way to learn what
@@ -196,7 +206,10 @@ or missing.
 
 Before you send a chunk, check it: does it describe something they'll
 look at, like a page, a screen, a schedule, or a printout? If so, put a
-text sketch next to the description.
+text sketch next to the description. If the look itself is theirs to
+decide and they haven't seen the visual companion offer yet, send the
+offer instead (its own message, below) and hold the chunk for the next
+message. Once they've accepted, put a mockup next to the description.
 
 ## Size the Work
 
@@ -311,3 +324,30 @@ to you. If not, before a project or bigger hand-off, tell them to run
 | "They said 'sounds good' to the idea" | Approval covers what you showed them. A design you haven't shown isn't approved. |
 | "I'll publish the spec now and fix it later" | Publishing marks it ready for an agent to build. Only the approved draft goes out. |
 | "The spike works, I'll keep building on it" | Keeping it is a new request. Back through the gate. |
+
+## Visual Companion
+
+A browser tab for showing mockups, diagrams, and side-by-side options.
+It's a tool, not a mode: accepting it doesn't send every question to the
+browser.
+
+**Companion or spike.** A visual choice that needs no real code (a
+layout, a look, a diagram, options side by side) goes in the companion.
+A question that needs their stack, their data, or logic that actually
+runs goes to a spike built with the `prototype` skill.
+
+**Offer it just-in-time.** Offer it the first time one of the moments
+above comes up, never upfront. The offer is its own message with nothing
+else in it:
+
+> "This might be easier if I show you. Want me to open a browser tab with some mockups?"
+
+If they decline, stay in text and don't offer again unless they raise it.
+
+**Per question, ask: would they understand this better by seeing it?**
+Mockups, layouts, diagrams, and side-by-side designs go in the browser.
+Requirements, scope, tradeoffs, and conceptual choices stay in text. A
+question about a UI topic isn't automatically a visual question.
+
+If they accept, read `visual-companion.md` in this directory before
+starting the server. Its scripts are in `${CLAUDE_SKILL_DIR}/scripts/`.

@@ -24,4 +24,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: shellcheck
-        run: shellcheck hooks/flint-style.sh install.sh test/test.sh test/tokscan_test.sh skills/web-search/guard.sh test/validate_test.sh test/skill_drift_test.sh
+        run: shellcheck hooks/flint-style.sh install.sh test/test.sh test/tokscan_test.sh skills/web-search/guard.sh test/validate_test.sh test/skill_drift_test.sh test/companion_test.sh skills/brainstorming/scripts/start-server.sh skills/brainstorming/scripts/stop-server.sh

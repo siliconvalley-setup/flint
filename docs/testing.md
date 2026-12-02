@@ -29,6 +29,7 @@ CI: `test/test.sh` on ubuntu + shellcheck, `timeout-minutes: 10`. macOS and Wind
 | 18 web-research guard | `skills/web-search/guard.sh` verdicts per command class (validator command allowed, + separator denied), fail-closed paths, stdin held open |
 | 19 validator suite | `test/validate_test.sh`: `skills/web-search/validate.py stamp\|check` on shell-built results, relative paths (Windows python). Live eval (not CI): `test/web-research-eval/` cases + `score.py` |
 | 20 skill-drift suite | `test/skill_drift_test.sh`: `tools/skill-drift.py` on a local upstream repo: check behind/current, sync keeps flint edit + adds new file + bumps base, conflict markers, fork and unknown skill refused, repo-root skill adds no repo files, moved upstream dir exits 2 |
+| 21 companion suite | `test/companion_test.sh`: brainstorming visual companion `start-server.sh` → keyed fetch of waiting page and one fragment, no `primeradiant`/`superpowers` in served HTML, no key and wrong key → 403, `stop-server.sh` ends the process. Stop runs from a `trap` (no orphan on failure); idle timeout 1 min, lifecycle check 1 s, `curl --max-time 5`. Skipped on Git Bash and without `node` or `curl` |
 
 ## Installer tests
 
