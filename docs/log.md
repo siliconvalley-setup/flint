@@ -1,6 +1,7 @@
 # Update Log
 
 ## 2026-12-01
+- **Resync after owner ruleset edit** (`a4b2569`): `flint.md` = `<important>ACF Output-Style</important>`. `desktop/cowork/SKILL.md` regenerated (`tools/resync.py`); test 3 anchor `Optimize token usage` → `ACF Output-Style`. Fixes test.sh parts 3 and 14.
 - **Bash window default**: `env.sh` drops `BASH_MAX_OUTPUT_LENGTH=16384` (owner); Claude Code default applies. [ADR 0003](adr/0003-token-budget.md) amended. Installer tests probe `CLAUDE_CODE_FORK_SUBAGENT` instead.
 - **rules restored**: `rules/persona.md` and `rules/ai-memory.md` back, content as before their 2026-11-29 deletion (`b970dd9`, `aec40ef`).
 - **env trim**: `env.sh` drops `MAX_THINKING_TOKENS=32000`, `CLAUDE_CODE_SUBAGENT_EFFORT=medium`, `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1`, `CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS=1`: Claude Code defaults rule (built-in git instructions and Plan agent back; custom `agents/Explore.md` still shadows built-in Explore). `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH` 200 → 1000. Next `./install.sh` prunes the dropped keys from `settings.json` `env`. Installer tests probe `BASH_MAX_OUTPUT_LENGTH` instead.
