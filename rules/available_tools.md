@@ -22,6 +22,7 @@ Native `WebSearch`/`WebFetch` removed. Web = `ctx7`, `firecrawl`, browser search
 - Render checks, WebKit, Playwright tests: skill **playwright-cli**.
 
 ## Other CLIs
+**Never use for tasks that result in charges without explicit authorization.**
 - `gh` — wait for CI: `gh run watch <id> --exit-status --compact --interval 30` with `run_in_background: true`; tell human usual run time.
 - `bwt` — Bing Webmaster: `bwt <Method> [--flags]`; methods: `bwt schema`.
 - `bx` — Brave Search API: benchmark reference only, never a search step.
