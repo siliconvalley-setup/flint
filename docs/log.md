@@ -1,6 +1,7 @@
 # Update Log
 
 ## 2026-12-01
+- **Vendored skill sync**: new `vendored-skills.txt` (33 skills: origin repo, dir, base commit, `sync`/`fork`) + `tools/skill-drift.py check|sync` (3-way merge keeps flint edits) + `test/skill_drift_test.sh` (test.sh part 20). Bases found by least diff against upstream history. Behind at start: playwright-cli 7, humanizer 31, to-tickets 3, domain-modeling 2, implement 1, setup-matt-pocock-skills 1, ast-grep 1; fork agent-browser 2.
 - **Resync after owner ruleset edit** (`a4b2569`): `flint.md` = `<important>ACF Output-Style</important>`. `desktop/cowork/SKILL.md` regenerated (`tools/resync.py`); test 3 anchor `Optimize token usage` → `ACF Output-Style`. Fixes test.sh parts 3 and 14.
 - **Bash window default**: `env.sh` drops `BASH_MAX_OUTPUT_LENGTH=16384` (owner); Claude Code default applies. [ADR 0003](adr/0003-token-budget.md) amended. Installer tests probe `CLAUDE_CODE_FORK_SUBAGENT` instead.
 - **rules restored**: `rules/persona.md` and `rules/ai-memory.md` back, content as before their 2026-11-29 deletion (`b970dd9`, `aec40ef`).

@@ -1,6 +1,6 @@
 #!/bin/sh
 # flint test matrix — hook stdout contract + installer seam + character budgets
-# + mod suites + tokscan suite + web-research validator suite.
+# + mod suites + tokscan suite + web-research validator suite + skill-drift suite.
 # Run from the repo root: sh test/test.sh   Every step must print its ok tag.
 #
 # `[ ... ]; ck $?` is deliberate throughout the budget block: ck consumes the
@@ -230,6 +230,10 @@ bash -n "$G" && sh -n "$G"; ck $? "18 guard: bash/sh syntax"
 # 19: web-research validator suite (skills/web-search/validate.py stamp|check).
 sh test/validate_test.sh > "$FX/validate.out" 2>&1; RC=$?
 ck "$RC" "19 validator suite"; [ "$RC" -eq 0 ] || cat "$FX/validate.out"
+
+# 20: skill-drift suite (tools/skill-drift.py check|sync on a local upstream repo).
+sh test/skill_drift_test.sh > "$FX/drift.out" 2>&1; RC=$?
+ck "$RC" "20 skill-drift suite"; [ "$RC" -eq 0 ] || cat "$FX/drift.out"
 
 rm -rf "$FX"
 if [ "$FAILS" -eq 0 ]; then echo "ALL PASS"; else echo "FAILURES: $FAILS"; exit 1; fi
