@@ -10,7 +10,7 @@ Edited `.astro`, `.tsx`, `.jsx`, `.html`, `.css`, `.scss`, `.vue`, `.svelte` or 
 ocr-render-check http://localhost:4321/pricing
 ```
 
-The gate starts no server: point it at the dev server you already run, or at `file:///abs/path/page.html`.
+The gate needs a live URL: the dev server you already run, or `file:///abs/path/page.html`.
 
 ## Pick tool
 
@@ -38,7 +38,7 @@ The gate starts no server: point it at the dev server you already run, or at `fi
 - Apple Vision, pt-BR + en-US, accents kept. Offline.
 - `ocr shot.png`: one text line per output line. `--json`: `[{text, score, box}]`, box = four `[x, y]` points in image pixels, origin top left. stderr: `ocr: N line(s)`.
 - Exit 0 also on zero lines. Exit 2 on a bad flag or a missing or unreadable image.
-- Scores take three values only: 0.3, 0.5, 1.0. `--min-score` therefore has three steps: 0.5 (gate default) drops the 0.3 lines; any value above 0.5 keeps only the 1.0 lines.
+- Scores take three values only: 0.3, 0.5, 1.0. `--min-score` therefore has three steps: up to 0.3 keeps every line (`ocr` default 0); above 0.3 up to 0.5 drops the 0.3 lines (gate default 0.5); above 0.5 keeps only the 1.0 lines.
 - Known limit: tall images are read in 1000 px tiles with 120 px overlap, so a text line taller than 120 px that sits on a tile seam can be missed. The gate's `ocr-bleed` shares the limit. Suspect a miss: `ocr` a crop that holds the line whole, `magick shot.png -crop 1440x400+0+800 +repage crop.png`.
 
 ## img-tile
