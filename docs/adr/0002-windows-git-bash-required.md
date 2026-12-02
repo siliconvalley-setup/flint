@@ -27,10 +27,10 @@ as a fallback interpreter name (Git Bash environments often lack `python3`).
 
 ## Consequences
 
-- One implementation of load-bearing delivery logic; the CI Windows runner
-  exercises the real Git Bash path.
-- Amendment 2026-12-02: Windows runner removed from CI (queue wait up to
-  30 min). The Git Bash path is no longer tested on each change.
+- One implementation of load-bearing delivery logic. No CI runner exercises
+  the Git Bash path: the Windows runner was removed 2026-12-02 (queue wait
+  up to 30 min for a 20-30 s suite). Superseded: until then the Windows
+  runner tested the real Git Bash path on each change.
 - Machines without Git Bash are unsupported — the installer says so and
   stops; no silent degradation.
 
