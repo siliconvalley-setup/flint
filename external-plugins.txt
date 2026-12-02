@@ -7,3 +7,4 @@
 #                                   that project only (needs workspace trust)
 git microsoft/TokenEconomizer:plugin global
 git coreyhaines31/marketingskills /Users/Shared/hooli/aviato
+git blader/humanizer global
