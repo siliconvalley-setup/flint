@@ -71,7 +71,7 @@ python3 -I tools/skill-drift.py sync <skill>
 - `sync`: 3-way merge per file (flint copy, base, upstream HEAD): flint edits stay. New upstream files added (not for a repo-root skill: root holds repo files). Base in manifest → upstream HEAD.
 - Conflict → `<<<<<<< flint` markers in the named file, exit 1, base still bumped: resolve before commit.
 - Exit 2 = error (git failure, bad manifest line, skill dir gone upstream), nothing written.
-- `fork` = flint rewrote it (`handoff`, `agent-browser`, `research`): `sync` refused. Read upstream commits, take what applies by hand, set base to upstream HEAD.
+- `fork` = flint rewrote it (`handoff`, `agent-browser`, `research`, `brainstorming`): `sync` refused. Read upstream commits, take what applies by hand, set base to upstream HEAD.
 - Clones in `.cache/upstream/` (blobless, history kept). Network: one `git fetch` per repo per run.
 - One PR per upstream repo (owner decision 2026-12-01).
 - Base wrong → `check` lists commits already in the copy, `sync` re-applies them as conflicts. Base = upstream commit whose files differ least from the copy.
