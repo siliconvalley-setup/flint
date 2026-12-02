@@ -559,7 +559,8 @@ def test_external_plugins_list_shipped_lines():
     lines = [l.split() for l in (ROOT / 'external-plugins.txt').read_text().splitlines()
              if l.strip() and not l.startswith('#')]
     assert lines == [['git', 'microsoft/TokenEconomizer:plugin', 'global'],
-                     ['git', 'coreyhaines31/marketingskills', '/Users/Shared/hooli/aviato']]
+                     ['git', 'coreyhaines31/marketingskills', '/Users/Shared/hooli/aviato'],
+                     ['git', 'blader/humanizer', 'global']]
 
 
 def _token_link(home):

@@ -1,6 +1,7 @@
 # Update Log
 
 ## 2026-12-01
+- **humanizer as external plugin**: partial copy `skills/humanizer/` (no CHANGELOG, plugin manifests, `agents/`; `validate-package.py` failed) removed with its `vendored-skills.txt` line. `external-plugins.txt` gains `git blader/humanizer global`: full package loaded in place from `.cache/plugins/humanizer` as `humanizer@inline`, upstream HEAD every `./install.sh` (v4.0.0: `validate-package.py` and `claude plugin validate` pass). Dropped flint edits: `disable-model-invocation` and short description (model may now invoke it).
 - **agent-browser fork review** (vercel-labs/agent-browser `4f2b61a` → `121b93b`): 2 upstream commits change only the specialized-skill list (`protected-vercel-deployments` → `vercel`, new `modern-web-guidance`). flint fork lists only `skills get core`: nothing taken, base bumped.
 - **Sync ast-grep/agent-skill** (base `affe2b9` → `0613dc7`): SKILL.md gains `### Online documentation` (`llms.txt` index, `llms-full.txt` search-only). flint description kept. No conflict.
 - **Sync blader/humanizer** (base `fbdde4c` → `a32f244`, v3 → v4.0.0): SKILL.md, AGENTS.md, README.md, `scripts/validate-package.py` merged. Conflict on frontmatter only: flint frontmatter kept (`disable-model-invocation`, short description, no license/metadata). `validate-package.py` needs upstream package files (plugin manifests, CHANGELOG) absent here: fails before and after.
