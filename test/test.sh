@@ -1,6 +1,7 @@
 #!/bin/sh
 # flint test matrix — hook stdout contract + installer seam + character budgets
-# + mod suites + tokscan suite + web-research validator suite + skill-drift suite.
+# + mod suites + tokscan suite + web-research validator suite + skill-drift suite
+# + brainstorm companion suite.
 # Run from the repo root: sh test/test.sh   Every step must print its ok tag.
 #
 # `[ ... ]; ck $?` is deliberate throughout the budget block: ck consumes the
@@ -234,6 +235,21 @@ ck "$RC" "19 validator suite"; [ "$RC" -eq 0 ] || cat "$FX/validate.out"
 # 20: skill-drift suite (tools/skill-drift.py check|sync on a local upstream repo).
 sh test/skill_drift_test.sh > "$FX/drift.out" 2>&1; RC=$?
 ck "$RC" "20 skill-drift suite"; [ "$RC" -eq 0 ] || cat "$FX/drift.out"
+
+# 21: brainstorm companion suite (skills/brainstorming/scripts start/stop seam).
+# Starts a real node server: skipped where the Git Bash background path is
+# untested (no Windows runner) and where node is missing.
+case "$(uname -s 2>/dev/null)" in
+    MINGW*|MSYS*|CYGWIN*)
+        echo "ok  21 companion suite (skipped: launcher foregrounds on Git Bash, no Windows runner)" ;;
+    *)
+        if command -v node >/dev/null 2>&1; then
+            sh test/companion_test.sh > "$FX/companion.out" 2>&1; RC=$?
+            ck "$RC" "21 companion suite"; [ "$RC" -eq 0 ] || cat "$FX/companion.out"
+        else
+            echo "ok  21 companion suite (skipped: node not on PATH)"
+        fi ;;
+esac
 
 rm -rf "$FX"
 if [ "$FAILS" -eq 0 ]; then echo "ALL PASS"; else echo "FAILURES: $FAILS"; exit 1; fi
