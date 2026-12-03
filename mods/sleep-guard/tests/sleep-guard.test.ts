@@ -1,4 +1,5 @@
 import { expect, test, type Engine } from 'claude-code/testing'
+import type { AgentInfo } from 'claude-code'
 
 function bash($: Engine, command: string, background?: boolean) {
   return $.tool.call({ tool: 'Bash' as const, command, ...(background === undefined ? {} : { run_in_background: background }) })
@@ -15,10 +16,11 @@ test('a foreground Bash led by sleep ≥ 25 s is denied, the rest runs', async (
 
 test('a read of a live agent transcript is denied, foreground or background', async ($, on) => {
   on('tool.call', () => ({ result: { stdout: 'ran', stderr: '', interrupted: false } }))
+  const agent = { description: '', type: 'Explore', kind: 'local_agent', label: '', startTime: 0, cwd: '/w', tokenCount: 0, tokenSamples: [], hasRow: false } satisfies Partial<AgentInfo>
   on('agent.list', () => ({
     value: [
-      { id: 'a1', description: '', type: 'Explore', status: 'running' as const },
-      { id: 'a2', description: '', type: 'Explore', status: 'completed' as const },
+      { ...agent, id: 'a1', status: 'running', taskStatus: 'running' },
+      { ...agent, id: 'a2', status: 'completed', taskStatus: 'completed' },
     ],
   }))
   const deny = 'tasks/a1.output is the transcript of agent a1, not a log.'
