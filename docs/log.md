@@ -1,6 +1,7 @@
 # Update Log
 
 ## 2026-12-03
+- **stack-sweep pnpm apply + vite-plugin ladder**: Toolchain step Apply sets the pin with `pnpm pkg set packageManager=pnpm@<latest>`. `pnpm self-update` in a pinned project also installs pnpm globally into `PNPM_HOME` (pnpm.io/cli/self-update; crm sweep 2026-12-03: `~/Library/pnpm/bin` shims + `global/v11` copy, same on 12-01). Probe: `pkg set` + `pnpm install` keeps `package.json` formatting, switches to the new pin, writes nothing under `PNPM_HOME`. `cloudflare.md` ladder (a): `pnpm update --depth Infinity @cloudflare/vite-plugin` (pnpm 12.26.0: vite-plugin 1.70.2 → 1.72.0), replaces the pnpm 10 note.
 - **Mod type check**: `tsc` in a mod failed `TS5083` in the dev clone: the engine writes `.claude-plugin/types/` only when an interactive session loads the mod from that folder, and sessions load the install checkout. `docs/config/tools.md` gains the write command. Fresh 2.1.336 types showed `AgentInfo` gained required fields: `sleep-guard` test fixture now typed (`satisfies Partial<AgentInfo>`).
 - **install-guard `pnpx` gate**: `pnpx` (pnpm alias of `pnpm dlx`) ran ungated; the mod now reads it as `pnpm dlx`, so a new package asks and `pnpx modern-web-guidance` runs free. Closes the open item of #193. [ADR 0006](adr/0006-install-guard.md) amended.
 - **Closeout stales**: `CONTRIBUTING.md` CI check names `matrix`, `shellcheck` (job is `matrix` since CI went ubuntu-only). Installer doc edit loop: external skills pull upstream HEAD on `./install.sh` too.
