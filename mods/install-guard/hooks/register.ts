@@ -204,6 +204,8 @@ function rustupNeeds(verb: string, args: string[]): Need[] {
 function classify(words: string[]): { needs: Need[], dir?: string } {
   let [cmd = '', ...rest] = words
   if ((cmd === 'python' || cmd === 'python3') && rest[0] === '-m' && rest[1] === 'pip') [cmd = '', ...rest] = rest.slice(1)
+  // pnpm docs: `pnpx` is an alias of `pnpm dlx`.
+  if (cmd === 'pnpx') [cmd, rest] = ['pnpm', ['dlx', ...rest]]
   const p = parse(rest, VALUE_FLAGS.get(cmd) ?? NO_VALUES)
   const [verb = '', ...args] = p.args
   switch (cmd) {
