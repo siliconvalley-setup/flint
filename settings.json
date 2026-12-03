@@ -27,6 +27,9 @@
   "disableRemoteControl": true,
   "disableClaudeAiConnectors": true,
   "disableBundledSkills": true,
+  "skillOverrides": {
+    "chrome-extensions": "off"
+  },
   "syncClaudeAiSkills": false,
   "syncClaudeAiPlugins": false,
   "disableWorkflows": true,

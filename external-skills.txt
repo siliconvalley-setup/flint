@@ -5,3 +5,5 @@ git siliconvalley-setup/bing-webmaster-cli
 git siliconvalley-setup/google-apis-cli
 git siliconvalley-setup/dataforseo-cli
 npm @reallroboto/qb
+# Also links chrome-extensions: off by default via settings.json skillOverrides (#193).
+git GoogleChrome/modern-web-guidance

@@ -47,8 +47,9 @@ const VALUE_FLAGS = new Map<string, ReadonlySet<string>>([['npm', NPM_VALUES], [
 const NO_VALUES = new Set<string>()
 const NODE_DEP_KEYS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'] as const
 const TEXT_MANIFESTS = ['pyproject.toml', 'requirements.txt', 'Cargo.toml', 'go.mod']
-// The official Astro update tool: runs free though no project lists it.
-const ASTRO_UPGRADE = '@astrojs/upgrade'
+// Runners that run free though no project lists them: the official Astro update tool,
+// the Modern Web Guidance CLI its skill calls on every web task.
+const FREE_RUNNERS = new Set(['@astrojs/upgrade', 'modern-web-guidance'])
 
 type Where = { dir: string, home: string }
 // What proves a name is not new: a project dep, a project runner, a global's install dir; `ask`: nothing.
@@ -147,7 +148,7 @@ const toNeeds = (kind: Kind, specs: readonly string[]): Need[] => specs.filter(s
 // A runner's package: `create-*` scaffolds a new stack, so it always asks; the Astro upgrade runs free.
 function runner(kind: 'node-runner' | 'text', spec: string | undefined): Need[] {
   const [need] = toNeeds(kind, spec === undefined ? [] : [spec])
-  if (need === undefined || need.name === ASTRO_UPGRADE) return []
+  if (need === undefined || FREE_RUNNERS.has(need.name)) return []
   return [need.name.startsWith('create-') ? { kind: 'ask', name: need.name } : need]
 }
 

@@ -28,6 +28,9 @@ export CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1
 # FIRECRAWL_API_URL: silicon-valley agent ~/.bashrc (Local web stack, ADR 0005), not here.
 # AI_MEMORY_SERVER_URL: silicon-valley agent ~/.bashrc (local Memory server), not here.
 
+# Modern Web Guidance CLI: no usage telemetry to Google (it opts out on 1 or true only).
+export DISABLE_TELEMETRY=1
+
 # TokenEconomizer plugin (env wins over its config files): never prune ai-memory
 # tools or LSP (lsp mod diagnostics); facts only from repeated failures (no model
 # calls); learn from earlier sessions.

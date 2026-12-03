@@ -30,6 +30,7 @@ Date: 2026-11-11 · Status: accepted · Issue: #108
 3. Mod `mods/install-guard`, `tool.call` hook on Bash. Text pipeline: drop heredoc bodies → piped-script check → mask quoted separators → drop comments and redirects → split → shift prefixes and flags → track `cd` → verdict.
 4. Verdicts:
    - free: lockfile installs, updates, removals, scripts, local paths, other commands;
+     - named runners, though no project lists them: `@astrojs/upgrade`; `modern-web-guidance` (amended 2026-12-03, #193: its skill calls the CLI on every web task);
    - project-dep check: new deps, runners (`npx`, `dlx`, `uvx`), `astro add`;
      - dep = `package.json` key, `node_modules/.bin` entry, or word in `pyproject.toml`, `requirements.txt`, `Cargo.toml`, `go.mod`;
      - search runs from command dir up to `/`;
