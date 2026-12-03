@@ -429,13 +429,14 @@ def test_a_cached_clone_follows_a_repo_moved_to_another_owner():
         assert calls[1] == '-C {} pull --ff-only -q'.format(dst)
 
 
-def test_external_skills_list_names_the_four_sources():
+def test_external_skills_list_names_the_five_sources():
     lines = [l.split() for l in (ROOT / 'external-skills.txt').read_text().splitlines()
              if l.strip() and not l.startswith('#')]
     assert lines == [['git', 'siliconvalley-setup/bing-webmaster-cli'],
                      ['git', 'siliconvalley-setup/google-apis-cli'],
                      ['git', 'siliconvalley-setup/dataforseo-cli'],
-                     ['npm', '@reallroboto/qb']]
+                     ['npm', '@reallroboto/qb'],
+                     ['git', 'GoogleChrome/modern-web-guidance']]
 
 
 def plugin_clone(d, lines, plugins=('o/repo',)):
