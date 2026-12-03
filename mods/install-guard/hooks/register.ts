@@ -145,10 +145,11 @@ function parse(words: string[], values: ReadonlySet<string>): Parsed {
 // One need per package-shaped spec: local paths, URLs and variables are the project's own.
 const toNeeds = (kind: Kind, specs: readonly string[]): Need[] => specs.filter(s => PACKAGE.test(s)).map(s => ({ kind, name: nameOf(s) }))
 
-// A runner's package: `create-*` scaffolds a new stack, so it always asks; the Astro upgrade runs free.
+// A runner's package: `create-*` scaffolds a new stack, so it always asks; an npm runner in FREE_RUNNERS runs free
+// (`uvx` or `pipx run` of the same name is another package, so it asks).
 function runner(kind: 'node-runner' | 'text', spec: string | undefined): Need[] {
   const [need] = toNeeds(kind, spec === undefined ? [] : [spec])
-  if (need === undefined || FREE_RUNNERS.has(need.name)) return []
+  if (need === undefined || (kind === 'node-runner' && FREE_RUNNERS.has(need.name))) return []
   return [need.name.startsWith('create-') ? { kind: 'ask', name: need.name } : need]
 }
 

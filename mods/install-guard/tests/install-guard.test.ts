@@ -80,6 +80,7 @@ test('a package, tool or stack new to the project or the machine asks the human,
     ['pnpm dlx cowsay hi', 'cowsay'], ['npx -y prettier-plugin-x', 'prettier-plugin-x'], ['bunx tsx x.ts', 'tsx'], ['uvx black .', 'black'],
     ['uvx --from httpie http', 'httpie'], ['pipx run cowsay', 'cowsay'], ['uv tool run black', 'black'], ['npx biome check', 'biome'],
     ['npx @angular/cli update', '@angular/cli'], ['npx @astrojs/db', '@astrojs/db'], ['pnpm dlx -p foo bar', 'foo'], ['npm exec cowsay', 'cowsay'], ['bun x cowsay', 'cowsay'],
+    ['uvx modern-web-guidance', 'modern-web-guidance'],
     // scaffolders and astro add of a non-dep
     ['npx create-astro@latest', 'create-astro'], ['pnpm create astro', 'create-astro'], ['npm init vite', 'create-vite'],
     ['yarn create next-app', 'create-next-app'], ['npm init @vitejs/app', '@vitejs/create-app'], ['npm init @scope', '@scope/create'], ['npx astro add tailwind', '@astrojs/tailwind'], ['pnpm astro add vue', '@astrojs/vue'],

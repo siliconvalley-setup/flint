@@ -30,7 +30,7 @@ Soft gate on Bash installs, main conversation and every subagent: [ADR 0006](../
 - New package, tool or stack → deny with reason; agent asks human in reply, reruns the segment with `FLINT_INSTALL_OK=1` after yes.
 - Scaffolders, system and toolchain installs, piped install scripts → always ask.
 - Install or update of what exists → runs free.
-- Named runners run free though no project lists them: `@astrojs/upgrade`, `modern-web-guidance`.
+- Named npm runners (`npx`, `dlx`, `npm exec`) run free though no project lists them: `@astrojs/upgrade`, `modern-web-guidance`.
 
 ## lsp (`mods/lsp/`)
 
