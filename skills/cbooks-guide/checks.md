@@ -32,3 +32,11 @@ Disclosed reference of [SKILL.md](SKILL.md). The cbooks README lists the verify 
 - Post with `gh issue comment <n> -R ceciliobooks/cbooks --body-file <file>`; fix with `gh api -X PATCH repos/ceciliobooks/cbooks/issues/comments/<id> -F body=@<file>`.
 - Each comment opens with "Claude Code posts this comment at the owner's request, <date>" and quotes her words verbatim in pt-BR.
 - Links to earlier comments: take the real URL from `gh api …/comments --jq`, never a guessed id.
+
+## Measure and publish (S10)
+
+- Decision: in the aviato checkout, `aviato decision add CB <draft.md>`. The draft is the front matter without `id`, `date` and `site`. The command commits on local `main`; push it before the session ends (aviato CONTRIBUTING).
+- Brief: `aviato brief CB <id>` prints the facts. Save them as `sites/CB/briefs/<id>.md` with a pointer to the Guide issue, through an aviato PR.
+- Issue: in cbooks, title `<id>: …`, body links the brief and the decision at their commits and holds the brief's review gate. Post "Revisado: ok, Debora Cecilio, <date>" from her words (aviato `METHOD.md`, Content plan step 3).
+- A missing brief or issue raises "Peça incompleta: <id>" from the next day. `publish+Nd` counts from the New York day the issue closes as completed; while it stays open, the check date never comes.
+- A merge does not deploy. The Guide goes live when a pushed `v*` tag runs `deploy.yml`; close the issue on that day.

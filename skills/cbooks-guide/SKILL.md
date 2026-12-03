@@ -42,7 +42,9 @@ The gate is ledger README "Gate". These steps add what she expects at each one.
 6. **Her read.** Send the preview link and a short list: your calls she should check, the items you kept or dropped with reasons, the open decisions. Run the wording pass (rule 11) when she asks. Apply her review; record each decision verbatim on the issue.
    Done when: every point of her review is applied or answered.
 7. **es and pt.** Each written for its own reader from the approved en, not line by line (S6). Same checks.
-8. **Independent review (gate step 5)** by a fresh agent on the built pages, then her fact-check and written approval in the PR (gate step 6). Then the aviato Decision per locale (S10).
+8. **Independent review (gate step 5)** by a fresh agent on the built pages, then her fact-check and written approval in the PR (gate step 6).
+9. **Measure (S10).** One aviato content decision per locale page, each with its brief and its cbooks publication issue ([checks.md](checks.md), "Measure and publish"). She picks the terms and the test.
+   Done when: each decision has its brief on aviato `main` and its issue `<id>: …` in cbooks.
 
 ## Traps
 
