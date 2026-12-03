@@ -22,7 +22,7 @@ Disclosed reference of [SKILL.md](SKILL.md). The cbooks README lists the verify 
 
 ## Preview for the owner
 
-1. Stop a running preview before any build (a build rewrites `dist/` under it): `pkill -f '[w]rangler dev --config wrangler.jsonc'`.
+1. Stop a running preview before any build (a build rewrites `dist/` under it): `pkill -f '[w]rangler dev --config wrangler.jsonc'`, in its own Bash call. A call that also starts `wrangler dev` holds the pattern text, so `pkill` kills its own shell.
 2. After the build: `nohup pnpm exec wrangler dev --config wrangler.jsonc --local --ip 0.0.0.0 --port 8787 > /tmp/preview.log 2>&1 &`.
 3. Wait for HTTP 200 on `http://127.0.0.1:8787/<guide path>/?cb_internal=1`, and check every in-page anchor id exists in the HTML.
 4. Send her `http://<Mac LAN IP>:8787/<guide path>/?cb_internal=1` (`ipconfig getifaddr en0`). Tools on the page that still carry old copy: say so.
