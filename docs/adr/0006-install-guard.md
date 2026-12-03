@@ -30,8 +30,8 @@ Date: 2026-11-11 · Status: accepted · Issue: #108
 3. Mod `mods/install-guard`, `tool.call` hook on Bash. Text pipeline: drop heredoc bodies → piped-script check → mask quoted separators → drop comments and redirects → split → shift prefixes and flags → track `cd` → verdict.
 4. Verdicts:
    - free: lockfile installs, updates, removals, scripts, local paths, other commands;
-     - named npm runners (`npx`, `dlx`, `npm exec`; not `uvx` or `pipx run`), though no project lists them: `@astrojs/upgrade`; `modern-web-guidance` (amended 2026-12-03, #193: its skill calls the CLI on every web task);
-   - project-dep check: new deps, runners (`npx`, `dlx`, `uvx`), `astro add`;
+     - named npm runners (`npx`, `pnpx`, `dlx`, `npm exec`; not `uvx` or `pipx run`), though no project lists them: `@astrojs/upgrade`; `modern-web-guidance` (amended 2026-12-03, #193: its skill calls the CLI on every web task);
+   - project-dep check: new deps, runners (`npx`, `pnpx`, `dlx`, `uvx`), `astro add`; `pnpx` = `pnpm dlx` (amended 2026-12-03: was ungated);
      - dep = `package.json` key, `node_modules/.bin` entry, or word in `pyproject.toml`, `requirements.txt`, `Cargo.toml`, `go.mod`;
      - search runs from command dir up to `/`;
    - global-exists check: `-g`, `uv tool install`, `pipx install`; free when install dir exists;

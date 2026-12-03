@@ -41,7 +41,7 @@ test('maintenance, output plumbing, quoted text, project bins and known globals 
     'pnpm update', 'pnpm up astro', 'pnpm remove vitest', 'npm run build', 'pnpm test', 'brew upgrade', 'rustup update', 'npm init -y',
     // an add of a dependency; named runners (the Astro update, Modern Web Guidance)
     'pnpm add astro@7', 'pnpm add astro@latest @astrojs/check@latest', 'npm i -D vitest@latest', 'pnpm add prettier', 'pnpm add "astro@7"',
-    'pnpm dlx @astrojs/upgrade', 'npx @astrojs/upgrade', 'npx -y modern-web-guidance@latest search "light dismiss dialog"', 'uv add httpx', 'pip install pyyaml', 'python3 -m pip install "httpx>=0.27"',
+    'pnpm dlx @astrojs/upgrade', 'npx @astrojs/upgrade', 'npx -y modern-web-guidance@latest search "light dismiss dialog"', 'pnpx modern-web-guidance@latest search "light dismiss dialog"', 'uv add httpx', 'pip install pyyaml', 'python3 -m pip install "httpx>=0.27"',
     'cargo add serde', 'go get example.com/y', 'uv add typing_extensions', 'cargo add -F derive serde',
     'curl -s https://x | python3 -m json.tool',
     // output plumbing and comments
@@ -77,7 +77,7 @@ test('a package, tool or stack new to the project or the machine asks the human,
     ['uv add --group dev zod', 'zod'], ['npm i --workspace web zod', 'zod'], ['pnpm --filter web add zod', 'zod'], ['pnpm -C x add zod', 'zod'],
     ['npm --prefix web install zod', 'zod'], ['pip install -r r.txt newpkg', 'newpkg'], ['uv pip install -e . newpkg', 'newpkg'],
     // runners of a package that is not a dep
-    ['pnpm dlx cowsay hi', 'cowsay'], ['npx -y prettier-plugin-x', 'prettier-plugin-x'], ['bunx tsx x.ts', 'tsx'], ['uvx black .', 'black'],
+    ['pnpm dlx cowsay hi', 'cowsay'], ['pnpx cowsay hi', 'cowsay'], ['npx -y prettier-plugin-x', 'prettier-plugin-x'], ['bunx tsx x.ts', 'tsx'], ['uvx black .', 'black'],
     ['uvx --from httpie http', 'httpie'], ['pipx run cowsay', 'cowsay'], ['uv tool run black', 'black'], ['npx biome check', 'biome'],
     ['npx @angular/cli update', '@angular/cli'], ['npx @astrojs/db', '@astrojs/db'], ['pnpm dlx -p foo bar', 'foo'], ['npm exec cowsay', 'cowsay'], ['bun x cowsay', 'cowsay'],
     ['uvx modern-web-guidance', 'modern-web-guidance'],
