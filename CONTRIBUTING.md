@@ -26,7 +26,7 @@ The procedure for every change. Run all steps in order, every session. One path 
    **Done when:** `git log -1 --format=%s` matches `<type>(<scope>): <subject>`, and `git status --porcelain` shows nothing you did not name.
 
 5. **Open a PR** against `main`, with the title copied from your commit subject.
-   **Done when:** the PR is open and CI (`test matrix`, `shellcheck`) is green.
+   **Done when:** the PR is open and CI (`matrix`, `shellcheck`) is green.
 
 6. **Merge** with **Squash & merge**, delete the branch, then run `git fetch --prune`.
    **Done when:** `main` has one new commit and `git branch -r` no longer lists your branch.
