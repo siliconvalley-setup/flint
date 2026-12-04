@@ -57,7 +57,7 @@ Completion: structured summary per dep of what changed across all releases in th
 
 For each change from Phase 3, determine if project affected. Method:
 
-1. `grep -rn` the codebase for the API, function, config key, or pattern in the changelog entry.
+1. `rg -n -F '<name>' ./` the codebase for the API, function, config key, or pattern in the changelog entry.
 2. Hit → read surrounding code to confirm real usage, not a comment or unrelated match.
 3. Record `file:line` evidence for every affected usage.
 
