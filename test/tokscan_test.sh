@@ -193,9 +193,20 @@ L "$M4" '{"type":"user","timestamp":"2026-11-12T16:00:00Z","cwd":"/w/flint","mes
 K 16:00:00 m45 '{"type":"text","text":"x"}' 11500 0          # human after 75 min, cold: idle, no miss
 N 17:10:00 u43
 K 17:10:00 m46 '{"type":"text","text":"x"}' 12000 0          # tick wake after 70 min, cold
+# Subagent lane of s4: its notices carry a text prefix; a stopped tick's notice is no tick wake.
+mkdir -p "$P/s4/subagents"
+A4="$P/s4/subagents/agent-a5.jsonl"
+printf '%s\n' '{"agentType":"epic-ticket"}' > "$P/s4/subagents/agent-a5.meta.json"
+KS() { L "$A4" '{"type":"assistant","timestamp":"2026-11-12T'"$1"'Z","cwd":"/w/flint","isSidechain":true,"promptCacheRequested":"1h","message":{"id":"'"$2"'","model":"claude-opus-5-5","content":['"$3"'],"usage":{"input_tokens":1,"cache_creation_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":'"$4"'},"cache_read_input_tokens":'"$5"',"output_tokens":1}}}'; }
+NS() { L "$A4" '{"type":"user","timestamp":"2026-11-12T'"$1"'Z","cwd":"/w/flint","isSidechain":true,"origin":{"kind":"task-notification"},"message":{"role":"user","content":"[SYSTEM NOTIFICATION - NOT USER INPUT]\n<task-notification>\n<task-id>b'"$2"'</task-id>\n<tool-use-id>'"$2"'</tool-use-id>\n<status>'"$3"'</status>\n</task-notification>"}}'; }
+KS 12:00:00 m51 "$(G u51 'sleep 3000')" 5000 0
+NS 12:50:00 u51 completed
+KS 12:50:01 m52 "$(G u52 'sleep 3000')" 100 5000            # tick wake, warm
+NS 13:00:00 u52 failed
+KS 13:00:01 m53 '{"type":"text","text":"x"}' 100 5100         # stopped tick: no tick wake
 run 2026-11-12 --json > "$FX/r.json"
-j 'd["cache"]["main"]["ticks"] == {"warm": 1, "cold": 1}'
-ck $? "17z1 keep-alive tick wakes per lane, warm and cold"
+j 'd["cache"]["main"]["ticks"] == {"warm": 1, "cold": 1} and d["cache"]["epic-ticket"]["ticks"] == {"warm": 1, "cold": 0}'
+ck $? "17z1 keep-alive tick wakes per lane, warm and cold; prefixed notice; stopped tick no wake"
 j '(lambda c: (c["missed"], c["resumes"][">60m"]["cold"]) == (1, 3))(d["cache"]["main"])'
 ck $? "17z2 missed: cold after > 60 min woken by a background notice; human or tick wake is no miss"
 run 2026-11-12 > "$FX/r.txt"

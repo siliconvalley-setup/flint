@@ -54,7 +54,7 @@ Values: `5m`, `1h`; no longer TTL. Weights (× base input, `tokscan` `PRICES`): 
 ## Decision
 
 1. A lane gets 1h only when `tokscan` shows ratio > break-even. Main: default 1h stays (2.00 ≫ 0.63).
-2. **Keep-alive tick** for waits that may pass 50 min, in every session and agent (global rule in `rules/available_tools.md` since the re-check; `epic-orchestration` arms one per launched ticket): Bash `sleep 3000` with `run_in_background: true`; on its notice re-arm while the wait runs, else stop. Wake turn: re-arm only, no text. Orchestrator arms at every launch (run length unknown); stopped at return, a tick that never fired costs nothing. sleep-guard already denies foreground sleeps and agent-output polls. 3000 s leaves 10 min under 1h for slow turns and clock skew. Tick cost: one context read (0.05×) per 50 min vs one cold rewrite (2.0×). Useless at 5m TTL. Text only: no script or mod unless the re-check shows agents skip it.
+2. **Keep-alive tick** for waits that may pass 50 min, in every main conversation and in `epic-ticket` (global rule in `rules/available_tools.md` since the re-check; `epic-orchestration` arms one per launched ticket): Bash `sleep 3000` with `run_in_background: true`; on its notice re-arm while the wait runs, else stop. Wake turn: re-arm only, no text. Orchestrator arms at every launch (run length unknown); stopped at return, a tick that never fired costs nothing. sleep-guard already denies foreground sleeps and agent-output polls. 3000 s leaves 10 min under 1h for slow turns and clock skew. Tick cost: one context read (0.05×) per 50 min vs one cold rewrite (2.0×). Useless at 5m TTL. Text only: no script or mod unless the re-check shows agents skip it.
 3. `epic-ticket` keeps `experimental.cacheTtl: 1h`. API weights favor 5m, but plans weigh differently (Consequences). With reads ≈ free, 1h wins unless a plan counts a 1h write > 1.15× a 5m write (1 + 3.5M moved ÷ 23.2M written; 1.45× if the 46 edge gaps go cold). At the API ratio (1.6×) 5m saves 9–28 %; at 1.0× 1h saves 13–31 %. Ratio unknown, stakes alike → status quo until measured.
 4. Global `subagentPromptCacheTtl` stays unset: 0 of 7 subagent lanes reach break-even. Other agents' frontmatter unchanged.
 
@@ -64,24 +64,24 @@ Baseline lost: this account's `~/.claude` was recreated 2026-12-01 16:10 EST, so
 
 | Lane | Req | Written | 5–60 min warm/cold | > 60 min warm/cold | Missed | Ticks w/c | Re-cached | Weighted | If 5m | If 1h | Ratio | Break-even |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| main | 7,552 | 1h 18.5M | 232/3 | 0/8 | 4 | 11/0 | 1.63M | 113.4M | 146.6M | 113.4M | 2.12 | 0.63 |
+| main | 7,552 | 1h 18.5M | 232/3 | 0/8 | 4 | 5/0 | 1.63M | 113.4M | 146.6M | 113.4M | 2.12 | 0.63 |
 | epic-ticket | 7,258 | 1h 13.2M | 34/0 | 0/0 | 0 | 0/0 | 0 | 75.3M | 72.1M | 75.3M | 0.43 | 0.63 |
 | claude | 1,295 | 5m 5.6M | 0/3 | 0/0 | 0 | 0/0 | 0.98M | 22.8M | 22.8M | 25.2M | 0.21 | 0.63 |
 | code-review, web-research, general-purpose | 2,523 | 5m 12.5M | 0/1 | 0/0 | 0 | 0/0 | 0.10M | 21.6M | 21.6M | 30.8M | ≤ 0.04 | 0.63 |
 
-- New `tokscan` columns: **missed** = cold resume after > 60 min woken by a background task notice (a tick would have kept it warm); **ticks w/c** = tick wakes warm/cold.
-- **Tick works.** 11 tick wakes, 11 warm. Proof: an `epic-orchestration` session (silicon-valley epic 253) waited 131 min (2026-12-02 21:41 → 23:52 UTC) on ticket agents, 3 tick wakes in between, then resumed warm (43.6k read, 0.9k written).
+- New `tokscan` columns: **missed** = cold resume after > 60 min woken by a background task notice (a tick would have kept it warm); **ticks w/c** = wakes by a tick that ran out, after > 5 min idle, warm/cold (a stopped tick's notice and a tick that fires mid-work are left out).
+- **Tick works.** 5 tick wakes, 5 warm. Proof: an `epic-orchestration` session (silicon-valley epic 253) waited 131 min (2026-12-02 21:41 → 23:52 UTC) on ticket agents, 2 tick wakes in between, then resumed warm (43.6k read, 0.9k written).
 - **main cold > 60 min**: 23 in 8 days (2.9/day) → 8 in 5.1 days (1.6/day). 4 are operator idle (3 prompts, 1 tool result). 4 are **missed**: plain sessions waiting on their own LoRA training jobs (62–124 min), outside the tick text, which named only `epic-orchestration` and `epic-ticket`. Re-cached 0.90M ≈ 1.8M weighted; ticks for those waits ≈ 0.1M.
 - **Cross-kill.** `epic-ticket`'s return cleanup listed processes by the text `sleep 3000` and killed the hits: twice it killed the orchestrator's tick (notice `failed`). The orchestrator re-armed: one extra warm wake each, no cold resume.
-- Main weighted per request: not comparable, the baseline request count was not recorded.
-- `epic-ticket`: 1h costs 4 % more than 5m at API weights (was 11 %). Plan break-even rose to 1h write ≤ 1.43× a 5m write (1 + ratio 0.43). #45756 has no staff answer (last update 2026-06-18). Status quo stands.
+- Adoption criterion as planned (main `cold >60m` falls and main weighted per request falls): only its first half is testable. The baseline request count was not recorded, so per-request cost is not comparable. Adoption rests on the direct evidence above instead: warm tick wakes, the proof, and the misses.
+- `epic-ticket`: 1h costs 4 % more than 5m at API weights (was 11 %). Plan break-even rose to 1h write ≤ 1.43× a 5m write (1 + ratio 0.43). #45756 has no staff answer (last update 2026-06-18). Status quo stands, provisional: no `epic-ticket` wait passed 60 min, so the lane never ran a tick (US 20 needs both levers).
 - Subagent lanes: 0 of 5 reach break-even. Global `subagentPromptCacheTtl` stays unset.
 
 Decisions:
 
-1. Keep-alive adopted. Its rule moves to the global `rules/available_tools.md`: every session and agent arms a tick when its own wait on a background job or agent may pass 50 min. Subagents load the global rules. `epic-orchestration` keeps only "one tick per launch", `epic-ticket` only "ticks stay out of the record".
+1. Keep-alive adopted. Its rule moves to the global `rules/available_tools.md`: the main conversation of every session, and agents told their cache lives 1 h (`epic-ticket`), arm a tick when their own wait on a background job or agent may pass 50 min. Subagents load the global rules; 5m lanes skip the tick (decision 2: useless at 5m). `epic-orchestration` keeps only "one tick per launch", `epic-ticket` only "cache lives 1 h, ticks stay out of the record".
 2. `epic-ticket` cleanup stops only its own background tasks: `TaskStop` by task id, `kill` by recorded PID. The caller's tick runs the same `sleep 3000`, so a match on command text kills it.
-3. `epic-ticket` keeps `experimental.cacheTtl: 1h`.
+3. `epic-ticket` keeps `experimental.cacheTtl: 1h` until the next re-check.
 
 ## Re-check
 
