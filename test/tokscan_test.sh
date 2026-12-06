@@ -167,6 +167,7 @@ for lane, x in c.items():
   r, g = x["resumes"], x["gaps"]
   print(" +".join(["^" + lane, str(x["requests"]), *(format(x["written"][k], ",") for k in ("5m", "1h")), " ".join(f"{k}:{v}" for k, v in sorted(x["requested"].items())), str(x["mismatch"]),
    *map(str, g.values()), *(str(r["5-60m"][k]) for k in ("warm", "cold", "cold_at_1h")), "/".join(map(str, x["cold_at_1h_causes"].values())), str(r[">60m"]["warm"]), str(r[">60m"]["cold"]),
+   str(x["missed"]), "/".join(map(str, x["ticks"].values())),
    format(sum(v["recached"] for v in r.values()), ","), *(format(x[k], ",.0f") for k in ("weighted", "if_5m", "if_1h")), *(format(x[k], ".2f") for k in ("ratio", "break_even"))]) + "$")' < "$FX/r.json" | tr -d '\r' > "$FX/want.lf"
 MISS=0; while IFS= read -r w; do grep -qE -- "$w" "$FX/r.txt" || { echo "  missing in text: $w"; MISS=1; }; done < "$FX/want.lf"
 grep -q '^main  *5 .* 67,450  *55,375  *67,825  *0.31  *0.62$' "$FX/r.txt" || MISS=1
@@ -174,6 +175,34 @@ RC=1; [ "$(wc -l < "$FX/want.lf")" -eq 3 ] && [ "$MISS" -eq 0 ] && RC=0; ck "$RC
 run --compare 2026-11-08 2026-11-10 --json > "$FX/r.json"
 j 'd["delta"]["cache main re-cached"] == 22500 and d["delta"]["cache main cold >60m"] == 1 and d["delta"]["cache claude cold 5-60m"] == 1 and d["b"]["cache"]["main"]["requests"] - d["a"]["cache"]["main"]["requests"] == d["delta"]["cache main requests"] and d["delta"]["cache claude if 1h"] == 4105'
 ck $? "17y compare: cache lifetime metrics per lane"
+
+# Keep-alive: main s4 on local 2026-11-12. m41 arms a tick (background bare sleep)
+# and an agent; a background notice wakes each later request but m45 (human).
+M4="$P/s4.jsonl"
+K() { L "$M4" '{"type":"assistant","timestamp":"2026-11-12T'"$1"'Z","cwd":"/w/flint","promptCacheRequested":"1h","message":{"id":"'"$2"'","model":"claude-opus-5-5","content":['"$3"'],"usage":{"input_tokens":1,"cache_creation_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":'"$4"'},"cache_read_input_tokens":'"$5"',"output_tokens":1}}}'; }
+N() { L "$M4" '{"type":"user","timestamp":"2026-11-12T'"$1"'Z","cwd":"/w/flint","origin":{"kind":"task-notification"},"message":{"role":"user","content":"<task-notification>\n<task-id>b'"$2"'</task-id>\n<tool-use-id>'"$2"'</tool-use-id>\n<status>completed</status>\n</task-notification>"}}'; }
+G() { printf '{"type":"tool_use","id":"%s","name":"Bash","input":{"command":"%s","run_in_background":true}}' "$1" "$2"; }
+K 12:00:00 m41 "$(G u41 'sleep 3000'),"'{"type":"tool_use","id":"u42","name":"Agent","input":{"subagent_type":"epic-ticket","description":"ticket 1"}}' 10000 0
+N 12:50:00 u41
+K 12:50:02 m42 "$(G u43 'sleep 3000')" 200 10000            # tick wake, warm
+N 13:30:00 u42
+K 13:30:00 m43 "$(G u44 'sleep 5; pnpm build')" 300 10200  # agent notice, 40 min, warm; u44 is no tick
+N 14:45:00 u44
+K 14:45:00 m44 '{"type":"text","text":"x"}' 11000 0          # job notice after 75 min, cold: keep-alive missed
+L "$M4" '{"type":"user","timestamp":"2026-11-12T16:00:00Z","cwd":"/w/flint","message":{"role":"user","content":"go on"}}'
+K 16:00:00 m45 '{"type":"text","text":"x"}' 11500 0          # human after 75 min, cold: idle, no miss
+N 17:10:00 u43
+K 17:10:00 m46 '{"type":"text","text":"x"}' 12000 0          # tick wake after 70 min, cold
+run 2026-11-12 --json > "$FX/r.json"
+j 'd["cache"]["main"]["ticks"] == {"warm": 1, "cold": 1}'
+ck $? "17z1 keep-alive tick wakes per lane, warm and cold"
+j '(lambda c: (c["missed"], c["resumes"][">60m"]["cold"]) == (1, 3))(d["cache"]["main"])'
+ck $? "17z2 missed: cold after > 60 min woken by a background notice; human or tick wake is no miss"
+run 2026-11-12 > "$FX/r.txt"
+grep -qE '^main +6 .* 0 +3 +1 +1/1 +' "$FX/r.txt"; ck $? "17z3 text row: cold>60, missed, tick wakes warm/cold"
+run --compare 2026-11-10 2026-11-12 --json > "$FX/r.json"
+j '(d["delta"]["cache main missed >60m"], d["delta"]["cache main tick wakes warm"], d["delta"]["cache main tick wakes cold"]) == (1, 1, 1)'
+ck $? "17z4 compare: missed and tick wakes per lane"
 
 rm -rf "$FX"
 [ "$FAILS" -eq 0 ]
