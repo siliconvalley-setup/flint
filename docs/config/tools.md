@@ -104,6 +104,7 @@ python3 -I tools/tokscan.py 2026-11-06
   - Cache writes by TTL vs requested TTL (`promptCacheRequested`); idle gaps ≤ 5 min / 5–60 min / > 60 min; warm and cold resumes; re-cached tokens.
   - Cold under 60 min at 1h by cause: compaction, model switch, other.
   - Cache cost now / if 5m / if 1h; ratio vs break-even.
+  - Keep-alive: `missed` = cold after > 60 min woken by a background task notice (no tick ran); `ticks w/c` = wakes by a tick (background bare `sleep N`) that ran out, after > 5 min idle, warm/cold.
 - Range `A..B` (local dates). `--compare A..B C..D` = deltas. `--json` = same data. `--no-prompts` hides prompt/input previews.
 - Reads `$CLAUDE_CONFIG_DIR` (or `~/.claude`) only, sends nothing.
-- Claude Code deletes transcripts after `cleanupPeriodDays` (default 30): run baseline compare before.
+- Transcripts vanish after `cleanupPeriodDays` (default 30) or an account rebuild (2026-12-01): copy baseline numbers into the ADR that needs them.

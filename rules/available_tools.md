@@ -4,6 +4,7 @@
 - Claude config: global `~/.claude/`, linked from flint repo. Never per-project.
 - CLIs: logged in unless noted; bold skill name = load before first call.
 - Big output → file, then `rg`/`jq`; never print raw pages/JSON (630 KB seen).
+- Keep-alive tick, in the main conversation or an agent told its prompt cache lives 1 h (other agents: 5 min, past a tick's reach): your wait on a background job or agent may pass 50 min → also run Bash `sleep 3000` with `run_in_background: true`; your 1 h prompt cache stays warm. On its notice: wait still running → arm a new tick, no text. Wait over → stop the tick (`TaskStop`). Why: [flint ADR 0008](https://github.com/siliconvalley-setup/flint/blob/main/docs/adr/0008-prompt-cache-lifetime.md).
 
 ## Toolchain
 - Runtimes: Node 26, Python 3.15 (PyYAML), uv, Java 21.

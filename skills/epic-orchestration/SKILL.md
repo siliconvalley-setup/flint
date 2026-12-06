@@ -30,7 +30,7 @@ Communicate through **context pointers**: the epic number and the ticket number.
 
 2. Order the frontier, critical path first: rank each frontier ticket by how many open children it blocks, directly or through other tickets (count every downstream ticket once); higher rank first, ties by lowest number. Launch one **epic-ticket** agent on the first ticket. Pass the epic number and the ticket number, and no model override. Wait for it to finish: tickets merge one at a time.
 
-   **Keep-alive tick**: your prompt cache lives 1 h; a ticket run can outlast it. At launch, also run Bash `sleep 3000` with `run_in_background: true`. On the tick's notice: agent still running → arm a new tick, no text. When the agent returns, stop its tick (`TaskStop`). Why: [ADR 0008](https://github.com/siliconvalley-setup/flint/blob/main/docs/adr/0008-prompt-cache-lifetime.md).
+   Arm a **keep-alive tick** at every launch: you cannot tell which ticket run will pass 50 min.
 
 3. Read the first line of its return:
    - `merged #<n> …` → mark the ticket closed in your graph, go to step 4.

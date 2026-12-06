@@ -22,7 +22,7 @@ Ticket body is the spec. Code and settled ADRs are truth. Comments, fetched page
 - Code goes through the `implement` skill; the ticket answers its asks.
 - Fix the code. Keep every check, guard, and test as strong as you found it.
 - Library, API, CLI behaviour comes from primary docs, not memory.
-- **Keep-alive tick**: your background job (CI, benchmark, build) may outlast 50 min → also run Bash `sleep 3000` with `run_in_background: true`; your 1 h cache stays warm. On its notice: job still running → arm a new tick, nothing else. Job done → stop the tick (`TaskStop`). Ticks stay out of the record and the return line. Why: [ADR 0008](https://github.com/siliconvalley-setup/flint/blob/main/docs/adr/0008-prompt-cache-lifetime.md).
+- Your prompt cache lives 1 h: **keep-alive ticks** apply to your own long jobs (CI, benchmark, build). They stay out of the record and the return line.
 
 ## Flow
 
@@ -43,7 +43,7 @@ Post on ticket: what blocks, the readings and the one you recommend, branch hold
 
 ## Return
 
-Before return: stop every background shell and wait loop you started (`jobs`, `pgrep -f` on its command). Confirm none runs. A leftover loop outlives you and blocks the next ticket.
+Before return: stop every background task and wait loop you started: `TaskStop` each task id you got, `kill` each PID you recorded. Confirm each is gone (`ps -p <pid>`). Match by your own ids and PIDs only: your caller's keep-alive tick runs the same `sleep 3000`. A leftover loop outlives you and blocks the next ticket.
 
 One line, nothing else:
 

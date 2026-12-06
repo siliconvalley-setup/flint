@@ -65,6 +65,9 @@ READ_ONLY = {'read file', 'search', 'list'}
 PRINT = {'echo', 'printf'}
 # Idle gap buckets for the cache lifetime section: under 5 min any TTL keeps the cache, over 60 min none does.
 GAPS = ((300, '<=5m'), (3600, '5-60m'), (float('inf'), '>60m'))
+# Keep-alive tick (ADR 0008): a background Bash call that only sleeps; its completion notice wakes the agent.
+TICK = re.compile(r'\s*sleep\s+\d+\s*')
+NOTICE = re.compile(r'<tool-use-id>([^<]+)</tool-use-id>\s*(?:<output-file>[^<]*</output-file>\s*)?<status>([^<]+)</status>')
 
 
 def int_field(d, k):
@@ -185,11 +188,12 @@ def file_args(p, args):
 def call(key, name, inp, cwd):
     name, inp = str(name), inp if isinstance(inp, dict) else {}
     c = {'session': key, 'tool': name, 'category': TOOL_CATEGORY.get(name, 'other'), 'program': None, 'reads': [],
-         'input': '', 'chars': 0, 'images': 0, 'done': False}
+         'input': '', 'chars': 0, 'images': 0, 'done': False, 'tick': False}
     c['ro'] = c['category'] in READ_ONLY
     if name == 'Bash':
         cmd = str(inp.get('command') or '')
         c['program'], c['reads'], c['ro'] = bash(cmd, cwd)
+        c['tick'] = inp.get('run_in_background') is True and bool(TICK.fullmatch(cmd))
         c['category'] = BASH_CATEGORY.get(c['program'], 'other')
         c['tool'], c['input'] = 'Bash:' + c['program'], cmd
     elif name == 'Read':
@@ -256,6 +260,7 @@ def scan(cfg, lo, hi):
     reqs = {}  # message.id -> request; streamed lines repeat the id
     calls = {}  # tool_use id -> call
     sessions, agents, epoch = {}, {}, {}  # epoch: compactions seen so far per transcript
+    wake = {}  # per transcript: what woke its next request: 'tick' (one that ran out), 'notice' (other background task), None (a stopped tick)
     for path, key, agent in transcripts(cfg):
         meta = {}
         if agent:
@@ -285,6 +290,14 @@ def scan(cfg, lo, hi):
                 if (not s['prompt'] and e.get('type') == 'user' and not e.get('isMeta') and isinstance(m, dict)
                         and isinstance(m.get('content'), str) and not m['content'].startswith('<')):
                     s['prompt'] = m['content'][:70].replace('\n', ' ')
+            origin = e.get('origin')
+            if e.get('type') == 'user' and isinstance(origin, dict) and origin.get('kind') == 'task-notification' and isinstance(m, dict):
+                # shortcut: a tick armed before the range start reads as 'notice', upgrade if range edges skew 'missed'
+                u = NOTICE.search(str(m.get('content')))
+                if u and u.group(1) in calls and calls[u.group(1)]['tick']:
+                    wake[(key, agent)] = 'tick' if u.group(2) == 'completed' else None
+                else:
+                    wake[(key, agent)] = 'notice'
             if e.get('type') == 'user' and isinstance(m, dict) and isinstance(m.get('content'), list):
                 for c in m['content']:
                     if isinstance(c, dict) and c.get('type') == 'tool_result' and c.get('tool_use_id') in calls:
@@ -300,7 +313,9 @@ def scan(cfg, lo, hi):
             if model == '<synthetic>':
                 continue
             mid = m.get('id') or e.get('uuid')
-            r = reqs.setdefault(mid, {'session': key, 'agent': agent, 'model': model, 'at': lt, 'epoch': epoch[(key, agent)]})
+            if mid not in reqs:
+                reqs[mid] = {'session': key, 'agent': agent, 'model': model, 'at': lt, 'epoch': epoch[(key, agent)], 'wake': wake.pop((key, agent), None)}
+            r = reqs[mid]
             r['tokens'] = tokens(m['usage'])  # last line of the stream wins
             r['ttl'] = e.get('promptCacheRequested') if e.get('promptCacheRequested') in ('5m', '1h') else None
             r.setdefault('tools', []).extend(new)
@@ -338,7 +353,8 @@ def lifetime(reqs, agents):
         c = lanes.setdefault(lane, {'requests': 0, 'written': {'5m': 0, '1h': 0}, 'requested': {}, 'mismatch': 0,
                                     'gaps': {b: 0 for _, b in GAPS},
                                     'resumes': {b: {'warm': 0, 'cold': 0, 'cold_at_1h': 0, 'recached': 0} for _, b in GAPS[1:]},
-                                    'cold_at_1h_causes': {'compaction': 0, 'model': 0, 'other': 0}, 'weighted': 0, 'if_5m': 0, 'if_1h': 0, 'at_stake': 0})
+                                    'cold_at_1h_causes': {'compaction': 0, 'model': 0, 'other': 0}, 'ticks': {'warm': 0, 'cold': 0}, 'missed': 0,
+                                    'weighted': 0, 'if_5m': 0, 'if_1h': 0, 'at_stake': 0})
         c['requests'] += 1
         c['written']['5m'] += t['cache_write_5m']
         c['written']['1h'] += t['cache_write_1h']
@@ -360,6 +376,10 @@ def lifetime(reqs, agents):
                 x, cold = c['resumes'][b], w > rd
                 x['cold' if cold else 'warm'] += 1
                 x['recached'] += w if cold else 0
+                if r['wake'] == 'tick':
+                    c['ticks']['cold' if cold else 'warm'] += 1
+                elif b == '>60m' and cold and r['wake'] == 'notice':
+                    c['missed'] += 1  # a background job outlived the cache: a tick would have kept it warm
                 if b == '5-60m' and cold and ttl_before == '1h':
                     x['cold_at_1h'] += 1  # not TTL expiry: cold under either TTL
                     why = 'compaction' if r['epoch'] != p['epoch'] else 'model' if r['model'] != p['model'] else 'other'
@@ -452,6 +472,8 @@ def flat(rep):
         f[f'cache {lane} requests'] = c['requests']
         f[f'cache {lane} cold 5-60m'], f[f'cache {lane} cold >60m'] = c['resumes']['5-60m']['cold'], c['resumes']['>60m']['cold']
         f[f'cache {lane} re-cached'] = sum(x['recached'] for x in c['resumes'].values())
+        f[f'cache {lane} missed >60m'] = c['missed']
+        f[f'cache {lane} tick wakes warm'], f[f'cache {lane} tick wakes cold'] = c['ticks']['warm'], c['ticks']['cold']
         f[f'cache {lane} weighted'], f[f'cache {lane} if 5m'], f[f'cache {lane} if 1h'] = c['weighted'], c['if_5m'], c['if_1h']
     return f
 
@@ -512,16 +534,17 @@ def render(rep):
     ratio = lambda v: '-' if v is None else f'{v:.2f}'
     out += table('CACHE LIFETIME by lane', [('lane', -26), ('req', 6), ('cw 5m', 13), ('cw 1h', 13), ('asked', -11), ('mismatch', 8),
                                             ('gap<=5m', 7), ('5-60m', 6), ('>60m', 5), ('warm', 5), ('cold', 5), ('cold@1h', 7), ('why c/m/?', 9),
-                                            ('warm>60', 7), ('cold>60', 7), ('re-cached', 13), ('weighted', 13), ('if 5m', 13),
+                                            ('warm>60', 7), ('cold>60', 7), ('missed', 6), ('ticks w/c', 9), ('re-cached', 13), ('weighted', 13), ('if 5m', 13),
                                             ('if 1h', 13), ('ratio', 6), ('break-even', 10)],
                  [(lane, c['requests'], num(c['written']['5m']), num(c['written']['1h']),
                    ' '.join(f'{k}:{v}' for k, v in sorted(c['requested'].items())) or '-', c['mismatch'],
                    *c['gaps'].values(), *(c['resumes']['5-60m'][k] for k in ('warm', 'cold', 'cold_at_1h')), '/'.join(map(str, c['cold_at_1h_causes'].values())),
-                   c['resumes']['>60m']['warm'], c['resumes']['>60m']['cold'], num(sum(x['recached'] for x in c['resumes'].values())),
+                   c['resumes']['>60m']['warm'], c['resumes']['>60m']['cold'], c['missed'], '/'.join(map(str, c['ticks'].values())), num(sum(x['recached'] for x in c['resumes'].values())),
                    num(c['weighted']), num(c['if_5m']), num(c['if_1h']), ratio(c['ratio']), ratio(c['break_even']))
                   for lane, c in sorted(rep['cache'].items(), key=lambda kv: -kv[1]['weighted'])])
     out.append('gap = between responses of one transcript; warm/cold after 5-60 min, cold = writes > reads; cold@1h = cold though '
-               '1h covered the gap (not expiry), why = compaction/model switch/other; weighted = cache tokens only; ratio = 5-60 min tokens the TTL decides / writes under 1h; 1h pays when ratio > break-even')
+               '1h covered the gap (not expiry), why = compaction/model switch/other; missed = cold >60 min woken by a background task notice, '
+               'a keep-alive tick would have kept it warm; ticks w/c = wakes by a tick that ran out, after > 5 min idle, warm/cold; weighted = cache tokens only; ratio = 5-60 min tokens the TTL decides / writes under 1h; 1h pays when ratio > break-even')
     out += table('BASH by program (top 20)', [('program', -14), ('calls', 6), ('result chars', 13), ('~tokens', 11), ('category', -12)],
                  [(p, c['calls'], num(c['chars']), num(c['tokens']), BASH_CATEGORY.get(p, 'other')) for p, c in sorted(rep['bash'].items(), key=lambda kv: -kv[1]['chars'])[:20]])
     out += table('LARGEST TOOL RESULTS', [('chars', 9), ('img', 3), ('session', -8), ('tool', -22), ('input', -70)],
