@@ -57,6 +57,7 @@ Glossary only. No implementation details.
   then an order to hand off.
 - **lane** — one stream of model requests for cache accounting: the main
   conversation, or one agent type. `tokscan` reports cache lifetime per lane.
-- **keep-alive tick** — a background `sleep 3000` an agent arms during a wait
-  that may pass 50 min; its wake turn keeps the 1h prompt cache warm
-  (ADR [0008](docs/adr/0008-prompt-cache-lifetime.md)).
+- **keep-alive tick** — a background `sleep 3000` that the main conversation
+  or a 1h agent arms when its own wait may pass 50 min; its wake turn keeps
+  the 1h prompt cache warm. `tokscan` counts its wakes and the waits that went
+  cold without one (ADR [0008](docs/adr/0008-prompt-cache-lifetime.md)).
