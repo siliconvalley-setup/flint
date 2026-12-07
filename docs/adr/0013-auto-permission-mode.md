@@ -8,7 +8,7 @@ status: proposed
 
 # ADR 0013 — Default permission mode `auto`, with `autoMode` config
 
-Date: 2026-12-07 · Status: proposed (trial pending) · Issue: #215 (epic #208, owner decision item 18)
+Date: 2026-12-07 · Status: proposed (trial pending) · Issue: #215 (epic #208, owner decision item 18) · Supersedes, once accepted: the forced `bypassPermissions` default from the vmCODE port (#27, `ee03c7a`)
 
 ## Context
 
