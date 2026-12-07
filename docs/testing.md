@@ -19,7 +19,7 @@ CI: `test/test.sh` on ubuntu + shellcheck, `timeout-minutes: 10`, read-only toke
 
 | Part | Guards |
 |---|---|
-| 10 shell syntax + statusline | `install.sh`, `env.sh` (sourced in `sh`), statusline syntax; 10g `install.sh` version gate (stub `python3` alone on `PATH`: older than 3.7 → message, exit 1, `install.py` not run; 3.7+ → runs it with args); 10f statusline context segment (auto-compact window, full-window fallback, color) |
+| 10 shell syntax + statusline | `install.sh`, `env.sh` (sourced in `sh`), statusline syntax; 10f statusline context segment (auto-compact window, full-window fallback, color); 10g `install.sh` version gate (stub `python3` alone on `PATH`: older than 3.7 → message, exit 1, `install.py` not run; 3.7+ → runs it with args) |
 | 11 installer suite (`test/install_test.py`) | forced keys and defaults (`autoMode` lists after `"$defaults"`, no forced deny list), idempotency, prune, uninstall, links (root-level external skill, shadowed-skill report), plugins, old `flint-style.sh` entries stripped on install and `--uninstall` with foreign hooks kept, Windows path strips only, no-clobber on invalid JSON |
 | mod suites | `claude plugin validate` per `mods/*` + `claude plugin test` per mod with `hooks/hooks.json`; skipped without `claude` (CI runners: local run only) |
 | tokscan suite | `test/tokscan_test.sh`: shell-built fixture transcripts, asserts `--json` + text |
