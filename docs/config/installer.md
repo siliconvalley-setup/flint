@@ -9,7 +9,7 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:26:14Z }
 
 # Installer (`install.py` via `install.sh`)
 
-Applies config to `$CLAUDE_CONFIG_DIR` (default `~/.claude`). Idempotent. Needs Python 3.7+ and git on PATH (`install.sh` checks the version before it starts `install.py`); npm (`@reallroboto/qb` skill) and `claude` (plugins) optional: run warns, re-run completes. Clone must stay: everything points at it. `"${FLINT}"` in settings string = clone path.
+Applies config to `$CLAUDE_CONFIG_DIR` (default `~/.claude`). Idempotent. Needs Python 3.7+ and git on PATH (`install.sh` tries `python3`, then `python`, and starts `install.py` with the first one that is 3.7+); npm (`@reallroboto/qb` skill) and `claude` (plugins) optional: run warns, re-run completes. Clone must stay: everything points at it. `"${FLINT}"` in settings string = clone path.
 
 ## What lands where
 
@@ -37,6 +37,8 @@ Plus:
 - Default = flint's only while it holds flint's value. User edit → user's. Never overwrite.
 - User file where flint wants link stays; run warns. User link at a flint skill path (e.g. → `~/.agents/skills/`) shadows flint's skill: run ends with one block, each skill and its link target.
 - ai-memory `auth-token`: not flint's (ai-memory 3.7.x manages it). Old state key `ai_memory_link` ignored, dropped on next install; its link untouched.
+- User `settings.json` must be a JSON object: invalid JSON or any other top-level value ends install and `--uninstall` with a message, nothing written.
+- `env`: created only to write a value. Install replaces an `env` that is not an object (forced from `env.sh`); `--uninstall` leaves it as it is. An `env` left empty after flint removes its own keys goes, whoever created it (empty `env` sets nothing; state does not record who created it).
 - Write order: settings before network/CLI steps, state right after them. Crash in fetch or `claude plugin` must not leave settings without state that names them.
 - Windows unsupported (`WINDOWS` gate, `os.name == 'nt'`): install and `--uninstall` only strip old style-hook entries, print that Windows is unsupported, write nothing else.
 
@@ -53,7 +55,7 @@ Plus:
 
 ## Uninstall and arguments
 
-`./install.sh --uninstall` (or `python3 uninstall.py`): removes exactly what flint added. Installed plugins stay. `--help` or `-h` prints the command list (stdout, exit 0). Any other argument: `flint install: unknown argument <arg>` plus the list on stderr, exit 2. Both write nothing.
+`./install.sh --uninstall` (or `python3 uninstall.py`): removes exactly what flint added. Installed plugins stay. `--help` or `-h` prints the command list (stdout, exit 0). Any other argument: `flint install: unknown argument <arg>` plus the list on stderr, exit 2. Both write nothing. The list is `USAGE` in `install.py`, not the docstring: `python3 -OO` strips docstrings.
 
 ## Test seams
 

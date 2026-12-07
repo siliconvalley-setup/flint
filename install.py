@@ -5,11 +5,7 @@ Run from the clone. Everything points at this clone, so an edit to a skill,
 agent, rule or output style takes effect at once; settings.json, its defaults
 file, env.sh and external-{skills,plugins}.txt take effect on the next run,
 which also pulls each external source. Updating = `git pull` + re-run.
-
-    install.py               install (or re-point after a clone move)
-    install.py --uninstall   remove exactly what flint added (installed
-                             plugins stay), nothing else
-    install.py --help, -h    print this command list, change nothing
+Commands: USAGE below (`install.py --help` prints it).
 
 Config dir: $CLAUDE_CONFIG_DIR, default ~/.claude. What flint wrote is kept in
 <config dir>/.flint-state.json: the next run prunes what flint no longer ships,
@@ -39,6 +35,14 @@ MARKER = 'flint-style.sh'
 
 
 WINDOWS = os.name == 'nt'   # unsupported (ADR 0011): strip old hook entries only
+
+# The one command list: --help and the unknown-argument message print it. Not
+# from __doc__, which python3 -OO strips.
+USAGE = """usage:
+    install.py               install (or re-point after a clone move)
+    install.py --uninstall   remove exactly what flint added (installed
+                             plugins stay), nothing else
+    install.py --help, -h    print this command list, change nothing"""
 
 
 def config_dir():
@@ -366,14 +370,20 @@ def mod_dirs(root=ROOT):
 
 def apply_plugin_dirs(cfg, dirs, prev):
     """Merge flint's mod and global plugin dirs into the `:` list of CLAUDE_CODE_PLUGIN_DIRS:
-    the user's entries stay, a dir flint stopped shipping leaves."""
-    env = cfg.setdefault('env', {})
+    the user's entries stay, a dir flint stopped shipping leaves. `env` is
+    created only to write the list, and deleted when removing it empties `env`."""
+    env = cfg.get('env', {})
+    if not isinstance(env, dict):      # the user's value, not flint's to edit
+        return dirs
     keep = [d for d in env.get(PLUGIN_DIRS, '').split(':') if d and d not in prev]
     merged = keep + [d for d in dirs if d not in keep]
     if merged:
+        cfg['env'] = env               # new only when `env` was absent
         env[PLUGIN_DIRS] = ':'.join(merged)
-    else:
-        env.pop(PLUGIN_DIRS, None)
+    elif PLUGIN_DIRS in env:
+        del env[PLUGIN_DIRS]
+        if not env:
+            del cfg['env']
     return dirs
 
 
@@ -572,11 +582,15 @@ def load(path):
     if not path.exists():
         return {}
     try:
-        return json.loads(path.read_text(encoding='utf-8'))
+        cfg = json.loads(path.read_text(encoding='utf-8'))
     except ValueError as e:
         # Never clobber a file we can't parse — that's the user's live config.
         sys.exit('flint install: {} is not valid JSON ({}); fix it first, '
                  'nothing was changed'.format(path, e))
+    if not isinstance(cfg, dict):
+        sys.exit('flint install: {} is not a JSON object; fix it first, '
+                 'nothing was changed'.format(path))
+    return cfg
 
 
 def save(path, cfg):
@@ -604,8 +618,6 @@ def strip_windows(cfg):
 def uninstall(cfg, state):
     remove_settings(cfg, state)
     apply_plugin_dirs(cfg, [], state.get('plugin_dirs', []))
-    if cfg.get('env') == {} and 'env' in state.get('forced', {}):
-        del cfg['env']
     save(settings_path(), remove(cfg))
     remove_links(state.get('links', {}))
     if state_path().exists():
@@ -667,7 +679,7 @@ def install(cfg, state):
 
 
 def usage():
-    return 'usage:\n' + '\n'.join(line for line in __doc__.splitlines() if line.startswith('    '))
+    return USAGE
 
 
 def main(argv=None):

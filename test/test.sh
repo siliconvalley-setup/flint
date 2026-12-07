@@ -50,6 +50,23 @@ env -i PATH="$PYB" STUB_RC=1 STUB_LOG="$FX/py.log" /bin/sh install.sh 2> "$FX/py
 ck $? "10g installer wrapper: python < 3.7 -> version message, exit 1, install.py not run"
 env -i PATH="$PYB" STUB_RC=0 STUB_LOG="$FX/py.log" /bin/sh install.sh --uninstall
 [ "$(cat "$FX/py.log")" = "$(pwd -P)/install.py --uninstall" ]; ck $? "10g installer wrapper: python 3.7+ -> runs install.py with args"
+# Same python3 stub plus a stub python whose probe exits $STUB_PY_RC.
+PYB2="$FX/pybin2"; mkdir -p "$PYB2"
+ln -s "$PYB/dirname" "$PYB2/dirname"; ln -s "$PYB/python3" "$PYB2/python3"
+cat > "$PYB2/python" <<'EOF'
+#!/bin/sh
+[ "$1" = -c ] && exit "$STUB_PY_RC"
+echo "python $*" > "$STUB_LOG"
+EOF
+chmod +x "$PYB2/python"
+rm -f "$FX/py.log"
+env -i PATH="$PYB2" STUB_RC=1 STUB_PY_RC=0 STUB_LOG="$FX/py.log" /bin/sh install.sh --uninstall
+[ "$(cat "$FX/py.log" 2>/dev/null)" = "python $(pwd -P)/install.py --uninstall" ]
+ck $? "10g installer wrapper: python3 < 3.7, python 3.7+ -> runs install.py with python and args"
+rm -f "$FX/py.log"
+env -i PATH="$PYB2" STUB_RC=1 STUB_PY_RC=1 STUB_LOG="$FX/py.log" /bin/sh install.sh 2> "$FX/py.err"; RC=$?
+[ "$RC" -eq 1 ] && [ "$(cat "$FX/py.err")" = 'flint install: needs Python 3.7+' ] && [ ! -e "$FX/py.log" ]
+ck $? "10g installer wrapper: python3 and python < 3.7 -> version message, exit 1, install.py not run"
 
 # 11: installer seam tests
 "$PY" test/install_test.py | grep -q '^PASS$'; ck $? "11 installer suite"
