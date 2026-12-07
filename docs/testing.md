@@ -13,7 +13,7 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:26:14Z }
 sh test/test.sh   # must end ALL PASS
 ```
 
-CI: `test/test.sh` on ubuntu + shellcheck, `timeout-minutes: 10`. macOS runner removed 2026-12-02 (queue wait up to 30 min for a 20-30 s suite). macOS coverage = local `sh test/test.sh` before ship. Windows unsupported ([ADR 0011](adr/0011-remove-style-hook-and-windows.md)). A skip prints `ok … (skipped: reason)`.
+CI: `test/test.sh` on ubuntu + shellcheck, `timeout-minutes: 10`, read-only token (`permissions: contents: read`; a step that writes needs its own scope). macOS runner removed 2026-12-02 (queue wait up to 30 min for a 20-30 s suite). macOS coverage = local `sh test/test.sh` before ship. Windows unsupported ([ADR 0011](adr/0011-remove-style-hook-and-windows.md)). A skip prints `ok … (skipped: reason)`.
 
 ## Matrix (`test/test.sh`)
 
