@@ -8,7 +8,7 @@ status: stable
 
 # ADR 0010 — Claude Code only
 
-Date: 2026-12-06 · Status: accepted
+Date: 2026-12-06 · Status: accepted; Decision 1 superseded by ADR [0015](./0015-multi-product-targets.md)
 
 ## Context
 
@@ -24,7 +24,7 @@ Each ruleset edit needed a re-sync in the repo, then a re-paste and a re-upload 
 
 ## Decision
 
-1. flint serves Claude Code only. Chat and Cowork are out of scope.
+1. ~~flint serves Claude Code only.~~ Superseded by ADR [0015](./0015-multi-product-targets.md) (2026-12-07): flint serves Claude Code, Antigravity and OpenCode, CLI and desktop. Chat and Cowork are out of scope.
 2. Delete `desktop/` (Chat `profile.md`, `style.md`, `project-instructions.md`; Cowork `SKILL.md`), `tools/resync.py`, `tools/unwrap.py`, `docs/style-core/desktop.md`, tests 13b, 13c, 13d, 13f (derivado budgets) and 14 (Cowork byte parity). Test 13a (hook envelope) stays.
 3. Drop the rule "Payload verbatim: code, paths, names, commands, errors, numbers, units. Never drop not/never/no/only/except." (caveman #670). Its last exact copy was the Chat Project instructions; the Chat profile and Style carried a paraphrase. All three are deleted. Owner decision: the rule moves nowhere, neither to `flint.md` nor to `output-styles/acf.md`.
 

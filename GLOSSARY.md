@@ -2,22 +2,27 @@
 
 Glossary only. No implementation details.
 
-- **surface** — a place Claude runs. flint serves one: Claude Code (the CLI
-  and the Desktop Code tab). Chat and Cowork are out of scope
-  (ADR [0010](docs/adr/0010-claude-code-only.md)).
+- **surface** — one CLI or desktop app of an agent product. flint serves
+  seven: Claude Code CLI and Desktop Code tab, `agy`, Antigravity App,
+  Antigravity IDE, OpenCode CLI and desktop. Claude Chat and Cowork are out
+  of scope (ADR [0010](docs/adr/0010-claude-code-only.md),
+  ADR [0015](docs/adr/0015-multi-product-targets.md)).
+- **target** — a config root the installer writes: `claude`, `antigravity`,
+  `opencode`. One target serves one or more surfaces; a target whose product
+  is absent is not written.
 - **canonical home** — this repo. Edits happen here only; a consumer never
   edits a vendored copy in place.
 - **consumer** — a repo/system that uses flint: clones flint and runs the
   installer (silicon-valley, on its agent account).
 - **config** — what flint ships: skills, agents, rules, output styles,
   settings policy, plugins, mods, statusline, env.
-- **installer** — `install.py` (via `install.sh`): applies the config to a
-  Claude config dir.
+- **installer** — `install.py` (via `install.sh`): applies the config to
+  each target it detects; `claude` is always one.
 - **forced key** — a `settings.json` key flint owns; rewritten every run.
 - **default** — a `settings.defaults.json` key set only where absent; the
   user's value wins.
-- **state file** — `.flint-state.json` in the config dir: what flint wrote,
-  the only input to prune and uninstall.
+- **state file** — `.flint-state.json` in the Claude config dir: what flint
+  wrote in every target, the only input to prune and uninstall.
 - **env file** — `env.sh`: the one source for environment values, read by the
   installer and sourceable by a shell.
 - **external skill** — a skill fetched from another repo or npm package

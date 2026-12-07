@@ -41,7 +41,7 @@ Repo moved to `siliconvalley-setup` org.
 
 ## Amendment 2026-12-06
 
-Chat and Cowork derivados removed ([ADR 0010](./0010-claude-code-only.md)): flint serves Claude Code only. Superseded context: "Claude Desktop surfaces had nothing" was one reason to extract flint.
+Chat and Cowork derivados removed ([ADR 0010](./0010-claude-code-only.md)): flint serves Claude Code only (widened to Antigravity and OpenCode by [ADR 0015](./0015-multi-product-targets.md)). Superseded context: "Claude Desktop surfaces had nothing" was one reason to extract flint.
 
 ## Amendment 2026-12-07
 

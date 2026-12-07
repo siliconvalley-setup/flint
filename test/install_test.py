@@ -793,6 +793,160 @@ def test_install_links_every_skill_agent_rule_and_output_style():
                 assert link.resolve() == (ROOT / kind / name).resolve()
 
 
+# Antigravity target (ADR 0015): a generated flint plugin linked into the
+# shared config dir that agy, the App and the IDE read.
+AGY_PRODUCTS = ('antigravity-cli', 'antigravity', 'antigravity-ide')
+# Product-owned files flint never writes (#97 Implementation Decisions 2).
+AGY_OWNED = ('config/config.json', 'config/hooks.json', 'config/plugins.json',
+             'config/skills.json', 'config/import_manifest.json',
+             'antigravity-cli/settings.json')
+
+
+def agy_home(d, product='antigravity-cli', owned=False):
+    """A fake HOME with one Antigravity product dir (and its owned files)."""
+    home = Path(d) / 'home'
+    (home / '.gemini' / product).mkdir(parents=True)
+    if owned:
+        for rel in AGY_OWNED:
+            p = home / '.gemini' / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text('{"user": "%s"}\n' % rel)
+    return home
+
+
+def expand(wrapper):
+    """A wrapper as agy sees it: the include replaced by the target's body,
+    frontmatter stripped (antigravity.google/docs/rules)."""
+    head, _, tail = wrapper.partition('@[')
+    path = tail.split('](', 1)[1].split(')', 1)[0]
+    body = Path(path).read_text(encoding='utf-8')
+    if body.startswith('---\n'):
+        body = body.split('\n---\n', 1)[1]
+    return head + body
+
+
+def test_antigravity_gets_the_flint_plugin_for_each_product_dir():
+    for product in AGY_PRODUCTS:
+        with tempfile.TemporaryDirectory() as d:
+            clone, home = make_clone(d).resolve(), agy_home(d, product)
+            r = run_cli(Path(d) / 'cfg', root=clone, home=home)
+            assert r.returncode == 0, (product, r.stderr)
+            link = home / '.gemini' / 'config' / 'plugins' / 'flint'
+            plugin = clone / '.cache' / 'antigravity' / 'flint'
+            assert link.is_symlink() and os.readlink(str(link)) == str(plugin), product
+            assert json.loads((plugin / 'plugin.json').read_text()) == {'name': 'flint'}
+            state = json.loads((Path(d) / 'cfg' / '.flint-state.json').read_text())
+            assert state['links'][str(link)] == str(plugin), product
+            assert sorted(state) == ['defaults', 'forced', 'links', 'plugin_dirs'], product
+
+
+def test_antigravity_wrappers_include_each_rule_and_the_style():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home = make_clone(d).resolve(), agy_home(d)
+        assert run_cli(Path(d) / 'cfg', root=clone, home=home).returncode == 0
+        rules = clone / '.cache' / 'antigravity' / 'flint' / 'rules'
+        want = sorted(p.name for p in (clone / 'rules').glob('*.md')) + ['acf.md']
+        assert sorted(p.name for p in rules.iterdir()) == sorted(want)
+        for w in rules.iterdir():
+            text = w.read_text(encoding='utf-8')
+            assert text.startswith('---\ntrigger: always_on\n---\n'), w.name
+            assert text.count('@[') == 1, w.name
+            target = Path(text.split('](', 1)[1].split(')', 1)[0])
+            assert target.is_absolute() and target.is_file(), (w.name, target)
+            src = clone / ('output-styles' if w.name == 'acf.md' else 'rules') / w.name
+            assert target == src, w.name
+            assert len(expand(text).encode('utf-8')) < 24000, w.name   # agy cuts at 24,000 B
+
+
+def test_write_agy_plugin_drops_a_removed_rule_and_rewrites_nothing_equal():
+    with tempfile.TemporaryDirectory() as d:
+        clone = make_clone(d)
+        out = Path(d) / 'plugin'
+        install.write_agy_plugin(out, clone)
+        wrappers = {p.name: p.stat().st_mtime_ns for p in (out / 'rules').iterdir()}
+        assert 'coding.md' in wrappers and 'acf.md' in wrappers
+        (clone / 'rules' / 'coding.md').unlink()
+        os.utime(str(out / 'rules' / 'acf.md'), ns=(1, 1))          # marker: not rewritten
+        install.write_agy_plugin(out, clone)
+        assert not (out / 'rules' / 'coding.md').exists()
+        assert (out / 'rules' / 'acf.md').stat().st_mtime_ns == 1
+
+
+def test_antigravity_second_run_writes_nothing_and_uninstall_restores_it():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home = make_clone(d).resolve(), agy_home(d, owned=True)
+        cfg = Path(d) / 'cfg'
+        before = snapshot(home / '.gemini')
+        assert run_cli(cfg, root=clone, home=home).returncode == 0
+        plugin = clone / '.cache' / 'antigravity' / 'flint'
+        first = (snapshot(home / '.gemini'), snapshot(plugin),
+                 {p: p.stat().st_mtime_ns for p in plugin.rglob('*')})
+        for rel in AGY_OWNED:                                      # product files untouched
+            assert snapshot(home / '.gemini')[rel] == before[rel], rel
+        assert run_cli(cfg, root=clone, home=home).returncode == 0
+        assert (snapshot(home / '.gemini'), snapshot(plugin),
+                {p: p.stat().st_mtime_ns for p in plugin.rglob('*')}) == first
+        r = run_cli(cfg, '--uninstall', root=clone, home=home)
+        assert r.returncode == 0, r.stderr
+        assert snapshot(home / '.gemini') == before
+
+
+def test_a_rule_removed_from_the_repo_loses_its_antigravity_wrapper():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home = make_clone(d).resolve(), agy_home(d)
+        rules = clone / '.cache' / 'antigravity' / 'flint' / 'rules'
+        assert run_cli(Path(d) / 'cfg', root=clone, home=home).returncode == 0
+        assert (rules / 'coding.md').is_file()
+        (clone / 'rules' / 'coding.md').unlink()
+        assert run_cli(Path(d) / 'cfg', root=clone, home=home).returncode == 0
+        assert not (rules / 'coding.md').exists()
+
+
+def test_the_plugin_link_goes_when_antigravity_is_removed():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home = make_clone(d).resolve(), agy_home(d)
+        link = home / '.gemini' / 'config' / 'plugins' / 'flint'
+        assert run_cli(Path(d) / 'cfg', root=clone, home=home).returncode == 0
+        assert link.is_symlink()
+        (home / '.gemini' / 'antigravity-cli').rmdir()
+        assert run_cli(Path(d) / 'cfg', root=clone, home=home).returncode == 0
+        assert not link.is_symlink() and not link.exists()
+
+
+def test_no_antigravity_product_no_antigravity_file():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home = make_clone(d).resolve(), Path(d) / 'home'
+        assert run_cli(Path(d) / 'cfg', root=clone, home=home).returncode == 0
+        assert not (home / '.gemini').exists()
+        assert not (clone / '.cache' / 'antigravity').exists()
+
+
+def test_windows_writes_nothing_for_antigravity():
+    with tempfile.TemporaryDirectory() as d:
+        home = agy_home(d)
+        assert run_windows(Path(d) / 'cfg', home=home).returncode == 0
+        assert sorted(snapshot(home)) == []
+        assert not (home / '.gemini' / 'config').exists()
+
+
+def test_agy_validates_the_generated_plugin():
+    agy = shutil.which('agy')
+    if not agy:
+        print('     (skipped: agy not on PATH)')
+        return
+    with tempfile.TemporaryDirectory() as d:
+        clone, home = make_clone(d).resolve(), agy_home(d)
+        assert run_cli(Path(d) / 'cfg', root=clone, home=home).returncode == 0
+        # Never `agy plugin <sub> --help`: agy runs <sub> with --help as its argument.
+        r = subprocess.run([agy, 'plugin', 'validate', '--json',
+                            str(clone / '.cache' / 'antigravity' / 'flint')],
+                           env=dict(os.environ, HOME=str(home)), capture_output=True, text=True)
+        report = json.loads(r.stdout)
+        assert report['components']['rules'] == len(list((clone / 'rules').glob('*.md'))) + 1
+        errors = [f for f in report['findings'] if f['severity'] == 'error']
+        assert r.returncode == 0 and not errors, (r.stderr, errors)
+
+
 def read_settings(config_dir):
     return json.loads((Path(config_dir) / 'settings.json').read_text())
 
@@ -828,11 +982,11 @@ def test_foreign_hooks_survive_install_and_uninstall():
         assert flint_commands(cfg) == []
 
 
-def run_windows(config_dir, *args):
+def run_windows(config_dir, *args, home=None):
     """install.main() as on Windows (`install.WINDOWS`, os.name == 'nt')."""
     code = ('import sys; sys.path.insert(0, sys.argv[1]); import install; '
             'install.WINDOWS = True; sys.exit(install.main(sys.argv[2:]))')
-    home = str(Path(config_dir) / 'home')
+    home = str(home or Path(config_dir) / 'home')
     env = dict(os.environ, CLAUDE_CONFIG_DIR=str(config_dir), HOME=home,
                FLINT_OFFLINE='1', FLINT_CLAUDE_BIN=str(Path(config_dir) / 'no-claude'))
     return subprocess.run([sys.executable, '-c', code, str(ROOT), *args],

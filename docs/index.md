@@ -10,5 +10,5 @@ Open only file task touches. Glossary: [GLOSSARY.md](../GLOSSARY.md). Change pro
 - [Agent skills config](./agents/index.md) - Issue tracker, triage labels, domain docs for the engineering skills.
 - [Testing and CI](./testing.md) - Test matrix, installer test seams, CI traps already hit.
 - [Guides](./guides/index.md) - Generic hook and ruleset design knowledge from upstream audits.
-- [Architecture decisions](./adr/index.md) - ADR 0001–0014.
+- [Architecture decisions](./adr/index.md) - ADR 0001–0015.
 - [Update log](./log.md) - Doc changes, newest first.

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Apply flint to Claude Code's config dir (idempotent).
+"""Apply flint to Claude Code's config dir and to each other target it
+detects: Antigravity (ADR 0015). Idempotent.
 
 Run from the clone. Everything points at this clone, so an edit to a skill,
 agent, rule or output style takes effect at once; settings.json, its defaults
@@ -8,9 +9,10 @@ which also pulls each external source. Updating = `git pull` + re-run.
 Commands: USAGE below (`install.py --help` prints it).
 
 Config dir: $CLAUDE_CONFIG_DIR, default ~/.claude. What flint wrote is kept in
-<config dir>/.flint-state.json: the next run prunes what flint no longer ships,
-and --uninstall removes exactly that. Both strip old flint style-hook entries
-from settings.json. Windows is unsupported: there both only strip those entries.
+<config dir>/.flint-state.json, for every target: the next run prunes what
+flint no longer ships, and --uninstall removes exactly that. Both strip old
+flint style-hook entries from settings.json. Windows is unsupported: there both
+only strip those entries.
 """
 import sys
 
@@ -229,6 +231,47 @@ def remove_links(links):
     for link, target in links.items():
         if _points_at(Path(link), target):
             Path(link).unlink()
+
+
+# ── Antigravity target: agy, App and IDE read ~/.gemini/config/ (ADR 0015) ────
+# flint writes only its plugin link there. Product-owned, never written:
+# config.json, hooks.json, plugins.json, skills.json, import_manifest.json,
+# antigravity-cli/settings.json. Never run `agy plugin <sub> --help`: agy runs
+# <sub> with `--help` as its argument.
+AGY_PRODUCTS = ('antigravity-cli', 'antigravity', 'antigravity-ide')   # CLI, App, IDE
+
+
+def agy_pairs():
+    """When any Antigravity product dir exists: (re)write the flint plugin in
+    the clone's cache, return [(plugin link, plugin)]. Else [], nothing written."""
+    gemini = Path.home() / '.gemini'
+    if not any((gemini / p).is_dir() for p in AGY_PRODUCTS):
+        return []
+    plugin = CACHE / 'antigravity' / 'flint'
+    write_agy_plugin(plugin)
+    return [(gemini / 'config' / 'plugins' / 'flint', plugin)]
+
+
+def write_agy_plugin(dst, root=ROOT):
+    """The flint plugin in dst: plugin.json, and one always-on wrapper rule per
+    rules/*.md plus one for the ACF style. Each wrapper includes its clone file
+    by absolute path (a relative one resolves from the link's folder), so an
+    edit is live. Equal bytes are not rewritten; a wrapper whose file is gone
+    goes."""
+    srcs = sorted((root / 'rules').glob('*.md')) + [root / 'output-styles' / 'acf.md']
+    # shortcut: a `)` in the clone path or `]` in a file name breaks the
+    # include; escape them if a clone ever lives at such a path.
+    files = {Path('rules') / f.name: '---\ntrigger: always_on\n---\n@[{}]({})\n'
+             .format(f.stem, f.as_posix()) for f in srcs if f.is_file()}
+    files[Path('plugin.json')] = '{"name": "flint"}\n'
+    (dst / 'rules').mkdir(parents=True, exist_ok=True)
+    for old in (dst / 'rules').iterdir():
+        if Path('rules') / old.name not in files:
+            old.unlink()
+    for rel, text in files.items():
+        p = dst / rel
+        if not (p.is_file() and p.read_text(encoding='utf-8') == text):
+            p.write_text(text, encoding='utf-8')
 
 
 # ── Settings: forced policy + defaults ─────────────────────────────────────────
@@ -655,7 +698,7 @@ def install(cfg, state):
     old_links = state.get('links', {})
     new_state['links'], held = apply_links(
         [(config_dir() / kind / name, src) for kind, name, src in link_sources()]
-        + plugin_links, old_links)
+        + plugin_links + agy_pairs(), old_links)
     remove_links({l: t for l, t in old_links.items() if l not in new_state['links']})
     # A shadowed skill silently loads the user's copy: say so last, where it is read.
     shadowed = sorted((p for p in held if p.parent == config_dir() / 'skills' and p.is_symlink()),
