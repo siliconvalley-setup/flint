@@ -53,13 +53,14 @@ pcw = "1" if pcw is True else ("0" if pcw is False else "-")
 # current_usage: last API request only; null before the 1st response.
 cu = cw.get("current_usage")
 cu = cu if isinstance(cu, dict) else {}
-# used_percentage counts against the auto-compact window (CLI 2.1.336+), so the
-# window = used x 100 / pct, half-up to 1k (pct is a rounded int); absent or 0 -> full window.
-used, cpct, cmax = cw.get("total_input_tokens") or 0, cw.get("used_percentage"), cw.get("context_window_size") or 0
-if numeric(used) and numeric(cpct) and cpct > 0:
-    cmax = int(used * 100 / cpct / 1000 + 0.5) * 1000
-print(raw(used), raw(cmax),
-      num(cw.get("used_percentage")), num(fh.get("used_percentage")), raw(fh.get("resets_at")),
+# used_percentage counts against the auto-compact window (CLI 2.1.336+); half-up to 1k
+# as the display truncates. shortcut: pct is a rounded int, so the window is off by up
+# to 0.5/pct (±6% at 8%, ±1% at 50%); read the window field once the CLI sends one.
+used, ctx_pct, ctx_win = cw.get("total_input_tokens") or 0, cw.get("used_percentage"), cw.get("context_window_size") or 0
+if numeric(used) and numeric(ctx_pct) and ctx_pct > 0:
+    ctx_win = int(used * 100 / ctx_pct / 1000 + 0.5) * 1000
+print(raw(used), raw(ctx_win),
+      num(ctx_pct), num(fh.get("used_percentage")), raw(fh.get("resets_at")),
       num(sd.get("used_percentage")), raw(sd.get("resets_at")), w7l, eff,
       pcw, raw(pc.get("expires_at")), raw(pc.get("recache_tokens_if_cold")),
       raw(cu.get("cache_read_input_tokens")), raw(cu.get("cache_creation_input_tokens")),
@@ -107,8 +108,7 @@ if [ "$WORKDIR" != "-" ] && [ -n "$HOST" ]; then addseg "${WORKDIR} ${C_DIM}@ ${
 elif [ "$WORKDIR" != "-" ]; then addseg "$WORKDIR"
 elif [ -n "$HOST" ]; then addseg "${C_DIM}${HOST}${C_RST}"; fi
 
-# --- Context: used/auto-compact window (pct); full window when pct is absent or 0.
-# Color by absolute tokens used, not pct — the same
+# --- Context: used/auto-compact window (pct). Color by absolute tokens used, not pct — the same
 # on a 200k or 1M window, on the handoff mod meter scale: blue ≤250k, yellow ≤275k,
 # orange ≤300k, red >300k. ---
 ctx_color() {

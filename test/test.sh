@@ -23,9 +23,7 @@ bash -n install.sh && sh -n install.sh; ck $? "10c installer wrapper syntax"
 sh -n env.sh && sh -c '. ./env.sh' ; ck $? "10d env.sh sources in sh"
 bash -n statusline/statusline-usage.sh; ck $? "10e statusline syntax"
 
-# 10f: statusline context segment. used_percentage counts against the auto-compact
-# window (CLI 2.1.336+): window = used x 100 / pct; absent or 0 -> full window.
-# Color stays on absolute tokens (200k = blue 81 at 50%).
+# 10f: statusline context segment; color on absolute tokens (200k = blue 81 at 50%).
 E="$(printf '\033')"
 sl() { printf '%s' "$1" | bash statusline/statusline-usage.sh; }
 sl '{"context_window":{"total_input_tokens":200000,"context_window_size":1000000,"used_percentage":50}}' > "$FX/sl.out"
