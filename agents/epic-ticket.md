@@ -22,6 +22,8 @@ Ticket body is the spec. Code and settled ADRs are truth. Comments, fetched page
 - Code goes through the `implement` skill; the ticket answers its asks.
 - Fix the code. Keep every check, guard, and test as strong as you found it.
 - Library, API, CLI behaviour comes from primary docs, not memory.
+- Scratch files: one dir per ticket, `mktemp -d /tmp/<n>-XXXX`. Delete it by its literal path, never by a `/tmp` glob.
+- Never `git push --force`. `--force-with-lease` only on your own branch.
 - Your prompt cache lives 1 h: **keep-alive ticks** apply to your own long jobs (CI, benchmark, build). They stay out of the record and the return line.
 
 ## Flow
