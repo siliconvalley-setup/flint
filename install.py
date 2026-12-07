@@ -378,7 +378,8 @@ def apply_plugin_dirs(cfg, dirs, prev):
     keep = [d for d in env.get(PLUGIN_DIRS, '').split(':') if d and d not in prev]
     merged = keep + [d for d in dirs if d not in keep]
     if merged:
-        cfg.setdefault('env', env)[PLUGIN_DIRS] = ':'.join(merged)
+        cfg['env'] = env               # new only when `env` was absent
+        env[PLUGIN_DIRS] = ':'.join(merged)
     elif PLUGIN_DIRS in env:
         del env[PLUGIN_DIRS]
         if not env:
