@@ -1097,6 +1097,71 @@ def test_opencode_second_run_writes_nothing_and_uninstall_restores_the_users_fil
         assert snapshot(root) == before                         # jsonc never touched either
 
 
+# The user's own formatting: CRLF, 4 spaces, no final newline, non-ASCII;
+# compact; tabs; empty object; a duplicate key (the last wins).
+USER_OPENCODE = [
+    ('{\r\n    "$schema": "https://opencode.ai/config.json",\r\n    "instructions": [\r\n'
+     '        "a.md"\r\n    ],\r\n    "model": "\u00e9/b"\r\n}', ['a.md']),
+    ('{"model":"a/b"}', []),
+    ('{\n\t"instructions": ["a.md", "b.md"]\n}\n', ['a.md', 'b.md']),
+    ('{}', []),
+    ('{"instructions": ["x.md"], "instructions": [ "a.md" ] }', ['a.md']),
+]
+
+
+def test_opencode_keeps_the_users_bytes_and_uninstall_restores_them():
+    for text, theirs in USER_OPENCODE:
+        with tempfile.TemporaryDirectory() as d:
+            clone, (home, root) = make_clone(d).resolve(), opencode_home(d)
+            cfg, f = Path(d) / 'cfg', root / 'opencode.json'
+            f.write_bytes(text.encode('utf-8'))
+            assert run_cli(cfg, root=clone, home=home).returncode == 0, text
+            first = f.read_bytes()
+            assert json.loads(first)['instructions'] == theirs + flint_instructions(clone), text
+            if '\r' in text:        # their lines, indent and escapes stay; flint's use their separator
+                assert first.endswith(text[text.index('\r\n    ],'):].encode('utf-8')), first
+                assert b'"a.md",\r\n        "' + str(clone).encode() in first, first
+            assert run_cli(cfg, root=clone, home=home).returncode == 0, text
+            assert f.read_bytes() == first, text
+            r = run_cli(cfg, '--uninstall', root=clone, home=home)
+            assert r.returncode == 0, r.stderr
+            assert f.read_bytes() == text.encode('utf-8'), (text, f.read_bytes())
+
+
+def test_a_linked_private_opencode_json_stays_a_link_and_private():
+    with tempfile.TemporaryDirectory() as d:
+        clone, (home, root) = make_clone(d).resolve(), opencode_home(d)
+        cfg, real = Path(d) / 'cfg', Path(d) / 'dotfiles' / 'opencode.json'
+        real.parent.mkdir()
+        real.write_text('{"provider": {"x": {"options": {"apiKey": "k"}}}}')
+        real.chmod(0o600)
+        (root / 'opencode.json').symlink_to(real)               # a dotfiles link
+        assert run_cli(cfg, root=clone, home=home).returncode == 0
+        assert os.readlink(str(root / 'opencode.json')) == str(real)
+        assert json.loads(real.read_text())['instructions'] == flint_instructions(clone)
+        assert real.stat().st_mode & 0o777 == 0o600
+        assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
+        assert os.readlink(str(root / 'opencode.json')) == str(real)
+        assert real.read_text() == '{"provider": {"x": {"options": {"apiKey": "k"}}}}'
+        real.unlink()                                            # a dangling link: flint
+        assert run_cli(cfg, root=clone, home=home).returncode == 0   # creates its target
+        assert json.loads(real.read_text()) == {'instructions': flint_instructions(clone)}
+        assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
+        assert os.readlink(str(root / 'opencode.json')) == str(real) and not real.exists()
+
+
+def test_an_entry_the_user_adds_after_flints_keeps_its_order():
+    with tempfile.TemporaryDirectory() as d:
+        clone, (home, root) = make_clone(d).resolve(), opencode_home(d)
+        cfg, f = Path(d) / 'cfg', root / 'opencode.json'
+        assert run_cli(cfg, root=clone, home=home).returncode == 0
+        f.write_text(json.dumps({'instructions': ['u.md'] + flint_instructions(clone) + ['v.md']}))
+        assert run_cli(cfg, root=clone, home=home).returncode == 0
+        assert json.loads(f.read_text())['instructions'] == ['u.md', 'v.md'] + flint_instructions(clone)
+        assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
+        assert json.loads(f.read_text()) == {'instructions': ['u.md', 'v.md']}
+
+
 def test_opencode_json_flint_created_goes_with_uninstall():
     with tempfile.TemporaryDirectory() as d:
         clone, (home, root) = make_clone(d).resolve(), opencode_home(d)
@@ -1149,6 +1214,11 @@ def test_opencode_config_dir_wins_and_only_it_is_written():
         assert r.returncode == 0, r.stderr
         assert (mine / 'opencode.json').is_file() and (mine / 'skills' / 'tdd').is_symlink()
         assert snapshot(default) == {} and snapshot(xdg) == {}
+        r = run_cli(Path(d) / 'cfg', root=clone, home=home,      # set, but no such dir
+                    extra_env={'OPENCODE_CONFIG_DIR': str(Path(d) / 'none')})
+        assert r.returncode == 0, r.stderr
+        assert not (Path(d) / 'none').exists() and snapshot(default) == {}
+        assert snapshot(mine) == {}                               # the old root lost flint's
     with tempfile.TemporaryDirectory() as d:                     # XDG_CONFIG_HOME next
         clone, (home, default) = make_clone(d).resolve(), opencode_home(d)
         xdg = Path(d) / 'xdg'
