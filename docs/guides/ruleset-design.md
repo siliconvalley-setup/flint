@@ -16,7 +16,7 @@ sources:
 
 # Ruleset design
 
-Generic rules for text a hook injects.[^caveman][^ponytail] flint artifact + provenance: [ruleset](../style-core/ruleset.md). Delivery side: [hook engineering](./hook-engineering.md).
+Generic rules for text a hook injects.[^caveman][^ponytail] flint artifact: [ruleset](../style-core/ruleset.md). Delivery side: [hook engineering](./hook-engineering.md).
 
 ## Wording = code
 

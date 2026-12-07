@@ -3,21 +3,14 @@
 Glossary only. No implementation details.
 
 - **ruleset** — the product: the plain-text style policy (`flint.md`). Its
-  wording is load-bearing; provenance-tracked rules are never paraphrased.
+  wording is load-bearing.
 - **hook** — the delivery: the single POSIX-sh script that injects the
   ruleset into a session.
-- **surface** — a place Claude runs: `chat`, `cowork`, or `code` (CLI and the
-  Desktop Code tab are the same surface).
-- **channel** — an injection mechanism available on a surface: hook, skill,
-  Style, profile instructions, Project instructions, CLAUDE.md.
-- **core** — full-fidelity delivery (ruleset via hooks). Exists only on
-  surfaces with hook support.
-- **derivado** — a lossy artifact derived from the ruleset for a hook-less
-  channel. Two kinds: *verbatim* (regenerated copies of the ruleset) and
-  *derived* (hand-condensed paraphrases). Marked, budgeted, re-synced per
-  release; never a second source of truth.
-- **re-sync** — the manual, checklisted regeneration of every derivado after
-  a ruleset change.
+- **surface** — a place Claude runs. flint serves one: Claude Code (the CLI
+  and the Desktop Code tab). Chat and Cowork are out of scope
+  (ADR [0010](docs/adr/0010-claude-code-only.md)).
+- **style core** — the ruleset plus the hook that delivers it to every
+  session.
 - **loud marker** — the in-session `FLINT HOOK ERROR` text emitted on any
   delivery failure; the opposite of a silent stale fallback.
 - **anchor** — the block injected per turn (`flint-submit.md`, an exact copy of

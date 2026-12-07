@@ -1,6 +1,7 @@
 # Update Log
 
 ## 2026-12-06
+- **Claude Code only** ([ADR 0010](adr/0010-claude-code-only.md)): Chat and Cowork support removed. Deleted `desktop/`, `tools/resync.py`, `tools/unwrap.py`, `docs/style-core/desktop.md`, tests 13b–13f and 14. Rule "Payload verbatim" dropped by owner (last copy was Chat Project instructions). `ruleset.md` loses Provenance and Derivados; GLOSSARY drops channel, derivado, re-sync; core → style core. Owner clears pasted copies in the Claude account by hand (ADR 0010 Consequences).
 - **Prompt cache re-check** (#160, [ADR 0008](adr/0008-prompt-cache-lifetime.md)): baseline transcripts gone (`~/.claude` recreated 2026-12-01), so the ADR table is the baseline. `tokscan` CACHE LIFETIME gains `missed` (cold after > 60 min woken by a background notice) and `ticks w/c` (wakes by a tick that ran out, warm/cold), also in `--compare`. Result: 5 of 5 tick wakes warm, one 131-min orchestration wait resumed warm. 4 misses were plain sessions waiting on their own jobs, so the keep-alive tick rule moves to `rules/available_tools.md` (main conversation and 1 h agents, today `epic-ticket`); `epic-orchestration` and `epic-ticket` keep only their deltas. Desktop artifacts unchanged: they derive from `rules.md` + `coding.md`, and Desktop has no background Bash. `epic-ticket` return cleanup stops its own task ids and PIDs: its `sleep 3000` text match had killed the orchestrator's tick twice. `epic-ticket` keeps `cacheTtl: 1h`. Next re-check 2026-12-14.
 
 ## 2026-12-03

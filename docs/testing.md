@@ -22,8 +22,7 @@ CI: `test/test.sh` on ubuntu + shellcheck, `timeout-minutes: 10`. macOS and Wind
 | hook contract | JSON per event, loud markers, empty/unreadable ruleset marker, argv whitelist, symlink refusal, 64 KB cap, EPIPE, stdin-open termination (6b), shell syntax (10x) |
 | 11 installer suite (`test/install_test.py`) | registration, idempotency, re-pointing, foreign-hook preservation, no-clobber on invalid JSON, registered command run end-to-end through bash |
 | 12 / 12b | per-turn anchor = `flint-submit.md`; `flint-submit.md` = `flint.md` |
-| 13a–13f budgets | envelope ≤ 9,300 · profile ≤ 1,500 · project instructions ≤ 8,000 · chat style ≤ 8,000 · cowork skill ≤ 64 KB |
-| 14 parity | `desktop/cowork/SKILL.md` = header + `unwrap(flint.md)` (`tools/resync.py --check`). Chat derivados not byte-checked |
+| 13a budget | hook envelope ≤ 9,300 chars (10,000-char platform cap) |
 | mod suites | `claude plugin validate` per `mods/*` + `claude plugin test` per mod with `hooks/hooks.json`; skipped without `claude` (CI runners: local run only) |
 | tokscan suite | `test/tokscan_test.sh`: shell-built fixture transcripts, asserts `--json` + text |
 | 18 web-research guard | `skills/web-search/guard.sh` verdicts per command class (validator command allowed, + separator denied), fail-closed paths, stdin held open |
