@@ -1,7 +1,6 @@
 #!/bin/sh
-# tokscan suite: one seam, the CLI. Fixture config dir built by shell (native
-# Windows python cannot open Git Bash POSIX paths); tokscan runs from inside
-# the fixture with a RELATIVE CLAUDE_CONFIG_DIR, so no path conversion applies.
+# tokscan suite: one seam, the CLI. Fixture config dir built by shell; tokscan
+# runs from inside the fixture with a RELATIVE CLAUDE_CONFIG_DIR.
 # Usage: sh test/tokscan_test.sh   (prints ok/FAIL lines, exits 1 on any FAIL)
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -92,7 +91,7 @@ run 2026-11-06 --json > "$FX/r.json"
 print("\n".join([f"{w:,.0f}", f"{u:.4f}", f"{h:,}"]
  + [s["prompt"] for s in d["sessions"]] + [a["type"] for a in d["subagents"]]
  + [r["path"] for r in d["rereads"]] + list(d["bash"]) + list(d["categories"])))' < "$FX/r.json" > "$FX/want.txt"
-tr -d '\r' < "$FX/want.txt" > "$FX/want.lf"   # Windows python writes CRLF
+tr -d '\r' < "$FX/want.txt" > "$FX/want.lf"   # match lines even if python wrote CRLF
 MISS=0; while IFS= read -r w; do grep -qF -- "$w" "$FX/r.txt" || { echo "  missing in text: $w"; MISS=1; }; done < "$FX/want.lf"
 RC=1; [ -s "$FX/want.txt" ] && [ "$MISS" -eq 0 ] && RC=0; ck "$RC" "17o --json parity with text"
 

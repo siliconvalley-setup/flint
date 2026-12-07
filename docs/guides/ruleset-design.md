@@ -16,7 +16,7 @@ sources:
 
 # Ruleset design
 
-Generic rules for text a hook injects.[^caveman][^ponytail] flint artifact: [ruleset](../style-core/ruleset.md). Delivery side: [hook engineering](./hook-engineering.md).
+Generic rules for text a hook injects.[^caveman][^ponytail] flint artifact until 2026-12-07: [ruleset](https://github.com/siliconvalley-setup/flint/blob/cff6824f9b1756d1c36a0850a16b7c1b9864ed72/docs/style-core/ruleset.md) (removed, ADR [0011](../adr/0011-remove-style-hook-and-windows.md)). Delivery side: [hook engineering](./hook-engineering.md).
 
 ## Wording = code
 
@@ -37,7 +37,7 @@ Generic rules for text a hook injects.[^caveman][^ponytail] flint artifact: [rul
 
 ## Upstream shape
 
-caveman/ponytail shape (flint used it until `9f5a8f4`, 2026-11-02; current `flint.md` = one `<important>` token-economy line, see [ruleset](../style-core/ruleset.md#history)):
+caveman/ponytail shape (flint used it until `9f5a8f4`, 2026-11-02; last `flint.md` = one `<important>ACF Output-Style</important>` line, see [ruleset history](https://github.com/siliconvalley-setup/flint/blob/cff6824f9b1756d1c36a0850a16b7c1b9864ed72/docs/style-core/ruleset.md#history)):
 
 1. One-line identity.
 2. Prose rules with inline exclusions + one Not/Yes example pair.
@@ -49,7 +49,7 @@ Persistence assertion and intensity tiers allowed only as calibration text model
 
 ## Per-turn anchor
 
-Upstream advice: short, static, hardcoded in hook, never read from ruleset file (file problem must not kill anchor); content = most-violated rules + safety boundary; re-sync by hand. flint deviates since 2026-11-03: anchor = `flint-submit.md`, full copy of `flint.md`, same loud marker on failure ([hook](../style-core/hook.md#events)).
+Upstream advice: short, static, hardcoded in hook, never read from ruleset file (file problem must not kill anchor); content = most-violated rules + safety boundary; re-sync by hand. flint deviated 2026-11-03 to 2026-12-07: anchor = `flint-submit.md`, full copy of `flint.md`, same loud marker on failure ([hook](https://github.com/siliconvalley-setup/flint/blob/cff6824f9b1756d1c36a0850a16b7c1b9864ed72/docs/style-core/hook.md#events)).
 
 [^caveman]: caveman prose-rule fix history
 [^ponytail]: ponytail prose-rule fix history

@@ -1,7 +1,7 @@
 ---
 type: Component
 title: Consumers
-description: Systems that use flint (silicon-valley), how changes reach them, release rule.
+description: Systems that use flint (silicon-valley) and how changes reach them.
 tags: [config, consumers, release]
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:26:14Z }
@@ -15,10 +15,8 @@ Edits here propagate. Repo private: consumer needs read access. Decision: ADR [0
 |---|---|---|
 | silicon-valley | whole config, `main`; clone on agent account | `git pull && ./install.sh` on `update` |
 
-Former consumer: vmCODE dropped flint 2026-08-30 (vmCODE `4bbad85`, #165); it ships its own style hook. No pinned-tag consumer remains.
+Former consumer: vmCODE dropped flint 2026-08-30 (vmCODE `4bbad85`, #165); it ships its own style hook. No pinned-tag consumer remains: flint ships no style hook or ruleset since ADR [0011](../adr/0011-remove-style-hook-and-windows.md).
 
 ## Rules
 
-- Hook or ruleset changed → tag release (for any pinned consumer).
-- Keep 3-geometry ruleset resolution ([hook](../style-core/hook.md#ruleset-resolution)).
-- Vendored copy edited in consumer = bug. Edit here only.
+- Edit here only; a consumer never edits its clone in place.

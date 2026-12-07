@@ -3,12 +3,12 @@ type: Architecture Decision Record
 title: ADR 0002 — Windows requires Git Bash
 description: One POSIX-sh hook; Windows needs Git for Windows; no PowerShell port.
 tags: [adr]
-status: stable
+status: superseded
 ---
 
 # ADR 0002 — Windows requires Git Bash; no PowerShell hook port
 
-Date: 2026-07-21 · Status: accepted
+Date: 2026-07-21 · Status: superseded by ADR [0011](./0011-remove-style-hook-and-windows.md) (2026-12-07): hook and Windows support removed
 
 ## Context
 

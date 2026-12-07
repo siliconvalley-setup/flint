@@ -2,7 +2,7 @@
 # brainstorm companion suite: skills/brainstorming/scripts start-server.sh /
 # stop-server.sh seam. Starts a real server in a temp project, fetches with and
 # without the session key, stops it. Needs bash, node, curl; test.sh skips the
-# suite on Windows and without node or curl (docs/testing.md).
+# suite without node or curl (docs/testing.md).
 # Usage: sh test/companion_test.sh   (prints ok/FAIL lines, exits 1 on any FAIL)
 set -u
 cd "$(dirname "$0")/.." || exit 1
