@@ -24,6 +24,7 @@ if sys.version_info < (3, 7):
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import tarfile
@@ -226,6 +227,19 @@ def apply_links(pairs, owned):
     return now, held
 
 
+def held_report(held):
+    """One block for every flint link a user path holds, in any target: the
+    command that frees each path; a user link also shows where it points."""
+    lines = []
+    for p in sorted(held, key=str):
+        line = '  rm -r {}'.format(shlex.quote(str(p)))
+        if p.is_symlink():
+            line += '   # -> {}'.format(os.readlink(str(p)))
+        lines.append(line)
+    return ('your paths hold these flint links (flint\'s version does not load); '
+            '`rm -r` each, then re-run:\n' + '\n'.join(lines))
+
+
 def remove_links(links):
     """Unlink each {link: target} that still points at its target."""
     for link, target in links.items():
@@ -234,22 +248,26 @@ def remove_links(links):
 
 
 # ── Antigravity target: agy, App and IDE read ~/.gemini/config/ (ADR 0015) ────
-# flint writes only its plugin link there. Product-owned, never written:
-# config.json, hooks.json, plugins.json, skills.json, import_manifest.json,
-# antigravity-cli/settings.json. Never run `agy plugin <sub> --help`: agy runs
-# <sub> with `--help` as its argument.
+# flint writes only links there: its plugin and one per skill in skills/ (CLI,
+# App and IDE; ~/.gemini/skills/ and antigravity-cli/skills/ are CLI-only).
+# Product-owned, never written: config.json, hooks.json, plugins.json,
+# skills.json, import_manifest.json, antigravity-cli/settings.json. Never run
+# `agy plugin <sub> --help`: agy runs <sub> with `--help` as its argument.
 AGY_PRODUCTS = ('antigravity-cli', 'antigravity', 'antigravity-ide')   # CLI, App, IDE
 
 
-def agy_pairs():
+def agy_pairs(sources):
     """When any Antigravity product dir exists: (re)write the flint plugin in
-    the clone's cache, return [(plugin link, plugin)]. Else [], nothing written."""
+    the clone's cache, return [(plugin link, plugin)] plus one (link, source)
+    per skill in sources (link_sources() triples). Else [], nothing written."""
     gemini = Path.home() / '.gemini'
     if not any((gemini / p).is_dir() for p in AGY_PRODUCTS):
         return []
     plugin = CACHE / 'antigravity' / 'flint'
     write_agy_plugin(plugin)
-    return [(gemini / 'config' / 'plugins' / 'flint', plugin)]
+    config = gemini / 'config'
+    return [(config / 'plugins' / 'flint', plugin)] + \
+        [(config / 'skills' / name, src) for kind, name, src in sources if kind == 'skills']
 
 
 def write_agy_plugin(dst, root=ROOT):
@@ -696,16 +714,11 @@ def install(cfg, state):
         warn('{} needs python3 >= 3.10 on PATH; below that it does nothing'
              .format(TOKENECONOMIZER))
     old_links = state.get('links', {})
+    sources = link_sources()
     new_state['links'], held = apply_links(
-        [(config_dir() / kind / name, src) for kind, name, src in link_sources()]
-        + plugin_links + agy_pairs(), old_links)
+        [(config_dir() / kind / name, src) for kind, name, src in sources]
+        + plugin_links + agy_pairs(sources), old_links)
     remove_links({l: t for l, t in old_links.items() if l not in new_state['links']})
-    # A shadowed skill silently loads the user's copy: say so last, where it is read.
-    shadowed = sorted((p for p in held if p.parent == config_dir() / 'skills' and p.is_symlink()),
-                      key=lambda p: p.name)
-    for p in held:
-        if p not in shadowed:
-            warn('{} exists and is not flint\'s; left as is'.format(p))
     if mod_dirs() + dirs != new_state['plugin_dirs']:
         new_state['plugin_dirs'] = apply_plugin_dirs(cfg, mod_dirs() + dirs,
                                                      new_state['plugin_dirs'])
@@ -716,9 +729,8 @@ def install(cfg, state):
     apply_plugins(cfg, catalog)
     dedupe_plugin_cache(catalog)
     print('flint: installed into {} -> {}'.format(config_dir(), ROOT))
-    if shadowed:
-        warn('flint skills shadowed by a link you made (flint\'s copy does not load):\n' +
-             '\n'.join('  {} -> {}'.format(p.name, os.readlink(str(p))) for p in shadowed))
+    if held:   # a held path silently loads the user's version: say so last, where it is read
+        warn(held_report(held))
 
 
 def usage():
