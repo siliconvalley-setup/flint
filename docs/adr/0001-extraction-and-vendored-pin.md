@@ -13,8 +13,7 @@ Date: 2026-07-21 · Status: accepted
 ## Context
 
 flint was born inside vmCODE (a container build system), entangled with its
-seed and Containerfile. Installing on new devices was manual; Claude Desktop
-surfaces had nothing. The ruleset's wording is load-bearing
+seed and Containerfile. Installing on new devices was manual. The ruleset's wording is load-bearing
 (benchmark-validated upstream), so two editable copies would be an
 instruction-drift hazard — the same class of bug that motivated flint's
 creation (marketplace clones running 35 commits behind).
@@ -22,7 +21,7 @@ creation (marketplace clones running 35 commits behind).
 ## Decision
 
 This repo is flint's single canonical home: ruleset, hook, installer,
-derivados, tests, docs. vmCODE (and any future consumer) vendors a **pinned
+tests, docs. vmCODE (and any future consumer) vendors a **pinned
 copy** — pin recorded in the consumer's version manifest, updated by explicit
 ref-bump, never edited in place. Cutover was immediate: no window with two
 masters.
@@ -39,6 +38,10 @@ masters.
 
 vmCODE dropped flint 2026-08-30 (vmCODE `4bbad85`, #165): no vendored-pin consumer remains. Decision stays for any future consumer.
 Repo moved to `siliconvalley-setup` org.
+
+## Amendment 2026-12-06
+
+Chat and Cowork derivados removed ([ADR 0010](./0010-claude-code-only.md)): flint serves Claude Code only. Superseded context: "Claude Desktop surfaces had nothing" was one reason to extract flint.
 
 ## Alternatives rejected
 

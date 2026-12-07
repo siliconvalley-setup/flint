@@ -42,4 +42,4 @@ Each ruleset edit needed a re-sync in the repo, then a re-paste and a re-upload 
   - Projects (install path, 2026-07-28): each Project → `Set project instructions` → clear.
   - Cowork skill (Claude Help Center "Use skills in Claude", read 2026-12-06): `Customize` → `Skills` → `flint` → `...` next to the toggle → `Delete` → confirm.
   - Style: delete the flint custom style. Path not verified: the Help Center styles article returned 404 on 2026-12-06, and a Google AI Overview says custom styles moved to `Customize` → `Skills`. Install path (2026-07-28): `+` next to prompt → `Use style` → `Create & edit styles`.
-- ADR [0001](./0001-extraction-and-vendored-pin.md) names the Desktop surfaces as one reason to extract flint. That reason no longer holds; the rest of 0001 stands.
+- ADR [0001](./0001-extraction-and-vendored-pin.md) amended: derivados out of its Decision.
