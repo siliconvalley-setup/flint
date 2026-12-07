@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Apply flint to Claude Code's config dir and to each other target it
-detects: Antigravity (ADR 0015). Idempotent.
+detects: Antigravity, OpenCode (ADR 0015). Idempotent.
 
 Run from the clone. Everything points at this clone, so an edit to a skill,
 agent, rule or output style takes effect at once; settings.json, its defaults
@@ -290,6 +290,153 @@ def write_agy_plugin(dst, root=ROOT):
         p = dst / rel
         if not (p.is_file() and p.read_text(encoding='utf-8') == text):
             p.write_text(text, encoding='utf-8')
+
+
+# ── OpenCode target: CLI, TUI and desktop share one service (ADR 0015) ────────
+# flint writes two `instructions` entries in the global plain-JSON config and
+# one link per skill in <root>/skills/, which outranks ~/.agents/skills/.
+# Never written: opencode.jsonc, cli.json, service.json, AGENTS.md, plugins/.
+def opencode_root():
+    """OpenCode's global config dir, resolved as OpenCode resolves it."""
+    xdg = os.environ.get('XDG_CONFIG_HOME') or str(Path.home() / '.config')
+    return Path(os.environ.get('OPENCODE_CONFIG_DIR') or os.path.join(xdg, 'opencode'))
+
+
+def opencode_entries(root=ROOT):
+    """The rules as one glob (a new rule is live without a reinstall), and the style."""
+    return [(root / 'rules').as_posix() + '/*.md', (root / 'output-styles' / 'acf.md').as_posix()]
+
+
+def opencode_pairs(root, sources):
+    """One (link, source) per skill in sources (link_sources() triples) when
+    OpenCode's root exists; else []."""
+    return [(root / 'skills' / name, src) for kind, name, src in sources
+            if kind == 'skills'] if root else []
+
+
+_WS = re.compile(r'[ \t\n\r]*')
+
+
+def _items(text, i):
+    """(key, start, value start, end) of each member of the JSON object or
+    array that opens at text[i]; in an array key is None and start = value
+    start. text is valid JSON."""
+    dec, close, out = json.JSONDecoder(), '}' if text[i] == '{' else ']', []
+    i = _WS.match(text, i + 1).end()
+    while text[i] != close:
+        key, start = None, i
+        if close == '}':
+            key, i = dec.raw_decode(text, i)
+            i = _WS.match(text, _WS.match(text, i).end() + 1).end()    # past ':'
+        end = dec.raw_decode(text, i)[1]
+        out.append((key, start, i, end))
+        i = _WS.match(text, end).end()
+        if text[i] == ',':
+            i = _WS.match(text, i + 1).end()
+    return out
+
+
+def _member(text, key):
+    """(top-level members, index of key's last member or None, its list items)."""
+    top = _items(text, _WS.match(text).end())
+    found = [n for n, t in enumerate(top) if t[0] == key]     # last wins, as in json.loads
+    return (top, found[-1], _items(text, top[found[-1]][2])) if found else (top, None, [])
+
+
+def _append(text, items, opener, piece):
+    """text with piece after the last item, joined by the separator the list
+    already uses; after the opening bracket at text[opener] when empty."""
+    if not items:
+        return text[:opener + 1] + piece + text[opener + 1:]
+    sep = text[items[-2][3]:items[-1][1]] if len(items) > 1 else \
+        ',' + (text[opener + 1:items[0][1]] or ' ')
+    return text[:items[-1][3]] + sep + piece + text[items[-1][3]:]
+
+
+def _cut(text, items, k):
+    """text without item k and the separator before it (after it, when first):
+    undoes _append byte for byte."""
+    if k:
+        return text[:items[k - 1][3]] + text[items[k][3]:]
+    stop = items[1][1] if len(items) > 1 else items[0][3]
+    return text[:items[0][1]] + text[stop:]
+
+
+def apply_list_entries(text, key, entries, prev, owns_key=False):
+    """Edit the JSON object text ('' = no file): drop the entries flint added
+    last run (prev), then append each entry the list does not hold, after the
+    user's. A text edit, so the user's bytes stay and a removal undoes its
+    append. The key is created only to write; a key flint created (owns_key)
+    goes when flint's removal empties it. Returns (text, entries added, flint
+    owns the key); a non-list value is the user's: (text, None, False)."""
+    held = json.loads(text).get(key, []) if text else []
+    if not isinstance(held, list):
+        return text, None, False
+    for e in prev:
+        if e in held:
+            k = max(i for i, x in enumerate(held) if x == e)   # flint appended it: the last
+            del held[k]
+            text = _cut(text, _member(text, key)[2], k)
+            top, m, _ = _member(text, key)
+            # An earlier duplicate key would take over: then the emptied list stays.
+            if not held and owns_key and sum(t[0] == key for t in top) == 1:
+                text = _cut(text, top, m)
+    owns_key = owns_key and key in json.loads(text or '{}')
+    added = [e for e in entries if e not in held]
+    if added and not text:
+        text = '{}\n'
+    for e in added:
+        top, m, items = _member(text, key)
+        if m is None:
+            text = _append(text, top, _WS.match(text).end(),
+                           '{}: [{}]'.format(json.dumps(key), json.dumps(e)))
+            owns_key = True
+        else:
+            text = _append(text, items, top[m][2], json.dumps(e))
+    return text, added, owns_key
+
+
+def opencode_configs(prev, path):
+    """{opencode.json: text, '' when absent} for path (the detected root's,
+    or None) and each file the last run wrote. Each is checked first: an
+    invalid one aborts before any write."""
+    out = {}
+    for p in sorted(set(prev) | ({str(path)} if path else set())):
+        load(Path(p))
+        out[p] = Path(p).read_bytes().decode('utf-8') if Path(p).is_file() else ''
+    return out
+
+
+def plan_opencode(texts, entries, prev):
+    """Hold entries[path] in each config, none in the others. Returns ({path:
+    new text, or None = delete}, the state record {path: {"created": bool,
+    "instructions": [...], "created_key": bool}}). A file flint created goes
+    when removal leaves {}."""
+    writes, record = {}, {}
+    for p, text in texts.items():
+        rec = prev.get(p, {})
+        created = rec.get('created', False) if text else True
+        new, added, owns_key = apply_list_entries(text, 'instructions', entries.get(p, []),
+                                                  rec.get('instructions', []),
+                                                  rec.get('created_key', False))
+        if added is None:
+            warn('{}: `instructions` is not a list; left as is'.format(p))
+            continue
+        if new != text:
+            writes[p] = None if created and json.loads(new) == {} else new
+        if added:
+            record[p] = {'created': created, 'instructions': added, 'created_key': owns_key}
+    return writes, record
+
+
+def write_opencode(writes):
+    """Write each planned text (None = delete). A linked file (dotfiles) is
+    written, or deleted, at its target: the user's link stays."""
+    for p, text in writes.items():
+        if text is None:
+            Path(p).resolve().unlink()
+        else:
+            write_atomic(Path(p).resolve(), text)
 
 
 # ── Settings: forced policy + defaults ─────────────────────────────────────────
@@ -655,15 +802,22 @@ def load(path):
 
 
 def save(path, cfg):
+    write_atomic(path, json.dumps(cfg, indent=2) + '\n')
+
+
+def write_atomic(path, text):
     """Atomic write; skipped when the bytes would not change (a re-run with
-    nothing new leaves the file untouched)."""
-    text = json.dumps(cfg, indent=2) + '\n'
-    if path.is_file() and path.read_text(encoding='utf-8') == text:
+    nothing new leaves the file untouched). The temp file is private from
+    its first byte (config can hold keys); an existing file keeps its mode."""
+    if path.is_file() and path.read_bytes() == text.encode('utf-8'):
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + '.flint-tmp')
-    tmp.write_text(text, encoding='utf-8')
-    tmp.replace(path)
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + '.', suffix='.flint-tmp')
+    with os.fdopen(fd, 'w', encoding='utf-8') as f:
+        f.write(text)
+    if path.is_file():
+        shutil.copymode(str(path), tmp)
+    os.replace(tmp, str(path))
 
 
 def strip_windows(cfg):
@@ -677,9 +831,12 @@ def strip_windows(cfg):
 
 
 def uninstall(cfg, state):
+    prev = state.get('list_entries', {})
+    writes = plan_opencode(opencode_configs(prev, None), {}, prev)[0]   # may abort: before any write
     remove_settings(cfg, state)
     apply_plugin_dirs(cfg, [], state.get('plugin_dirs', []))
     save(settings_path(), remove(cfg))
+    write_opencode(writes)
     remove_links(state.get('links', {}))
     if state_path().exists():
         state_path().unlink()
@@ -693,6 +850,14 @@ def install(cfg, state):
     forced['env'] = dict(forced.get('env', {}), **read_env(ROOT / 'env.sh'))
     defaults = read_json(ROOT / 'settings.defaults.json')
     plugins = plugin_specs()
+    root = opencode_root()
+    opencode = root if root.is_dir() else None
+    oc_json = opencode / 'opencode.json' if opencode else None
+    lists = state.get('list_entries', {})
+    # Checked and planned before any write: an invalid file aborts with nothing changed.
+    oc_writes, oc_record = plan_opencode(opencode_configs(lists, oc_json),
+                                         {str(oc_json): opencode_entries()} if oc_json else {},
+                                         lists)
     new_state = {
         'forced': apply_forced(cfg, forced, state.get('forced', {})),
         'plugin_dirs': apply_plugin_dirs(cfg, mod_dirs() + place_plugins(plugins)[0],
@@ -700,8 +865,11 @@ def install(cfg, state):
         'defaults': apply_defaults(cfg, defaults, state.get('defaults', {})),
         'links': state.get('links', {}),
     }
+    if oc_record:
+        new_state['list_entries'] = oc_record
     save(settings_path(), remove(cfg))
     save(state_path(), new_state)
+    write_opencode(oc_writes)        # after the state that names its entries
 
     fetch_external(external_specs() + list(dict.fromkeys(
         ('git', ref, clone) for ref, clone, _, _ in plugins)))
@@ -717,7 +885,7 @@ def install(cfg, state):
     sources = link_sources()
     new_state['links'], held = apply_links(
         [(config_dir() / kind / name, src) for kind, name, src in sources]
-        + plugin_links + agy_pairs(sources), old_links)
+        + plugin_links + agy_pairs(sources) + opencode_pairs(opencode, sources), old_links)
     remove_links({l: t for l, t in old_links.items() if l not in new_state['links']})
     if mod_dirs() + dirs != new_state['plugin_dirs']:
         new_state['plugin_dirs'] = apply_plugin_dirs(cfg, mod_dirs() + dirs,
