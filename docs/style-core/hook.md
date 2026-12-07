@@ -60,6 +60,14 @@ Each = fixed upstream bug. Break one → bug returns.
 - `FLINT HOOK ERROR: …` in session: hook ran, cannot deliver (`flint.md` missing/empty at every path, or `python3`/`python` absent/unusable).
 - Claude Code own hook error: clone moved or deleted, registered path gone. Fix: `./install.sh` from new clone location.
 
+## Rejected (audit 2026-07-30, do not re-propose)
+
+- Symlinked parent dir bypasses `[ -L ]`: POSIX path-component walk (bash 3.2, dash, Git Bash) costs more than marginal threat.
+- TOCTOU between `-s` and `head`: race ends in loud marker (invariant 4).
+- Anchor re-injection or per-turn anchor for subagents: 3-event design stands.
+- Canary re-injection, ruleset ablation: declined (#1, #2).
+- Plugin or marketplace distribution: second install path brings parity drift back at packaging layer. Revisit only for third-party adoption.
+
 ## Recipes
 
 - Edit hook: read invariants, edit, `sh test/test.sh`. Live at once (settings point at clone). Tag release.

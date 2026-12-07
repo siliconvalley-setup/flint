@@ -64,8 +64,7 @@ or helper start: stale after rotation.
 - Tier 1 has no recency until fireup maps `tbs` → SearXNG `time_range`.
 - Not probed: Google results (captcha), Bing date filter, Brave `tf=pm`/`tf=py`,
   `bx` credit-exhausted status (rule matches stderr text).
-- Not covered: Claude Desktop Cowork (local VM) sessions, web search MCP
-  servers.
+- Not covered: web search MCP servers.
 
 ## Amendment 2026-11-26 — Local web stack (silicon-valley#150)
 
