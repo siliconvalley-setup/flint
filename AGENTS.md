@@ -1,6 +1,6 @@
 # AGENTS.md
 
-flint = operator's Claude Code config repo. Every trap in linked docs = bug already shipped.
+flint = operator's agent config repo (Claude Code, Antigravity, OpenCode). Every trap in linked docs = bug already shipped.
 
 ## Every task
 

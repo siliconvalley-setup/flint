@@ -1,7 +1,7 @@
 ---
 type: Component
 title: Installer (install.py)
-description: What install.sh writes to the Claude config dir, ownership rules, plugins, edit loop, uninstall.
+description: What install.sh writes to each target (Claude config dir, Antigravity), ownership rules, files flint never writes, plugins, edit loop, uninstall.
 tags: [config, installer]
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:26:14Z }
@@ -9,9 +9,20 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:26:14Z }
 
 # Installer (`install.py` via `install.sh`)
 
-Applies config to `$CLAUDE_CONFIG_DIR` (default `~/.claude`). Idempotent. Needs Python 3.7+ and git on PATH (`install.sh` tries `python3`, then `python`, and starts `install.py` with the first one that is 3.7+); npm (`@reallroboto/qb` skill) and `claude` (plugins) optional: run warns, re-run completes. Clone must stay: everything points at it. `"${FLINT}"` in settings string = clone path.
+Applies config to each target it detects (ADR [0015](../adr/0015-multi-product-targets.md)); the Claude config dir `$CLAUDE_CONFIG_DIR` (default `~/.claude`) is always one. Idempotent. Needs Python 3.7+ and git on PATH (`install.sh` tries `python3`, then `python`, and starts `install.py` with the first one that is 3.7+); npm (`@reallroboto/qb` skill) and `claude` (plugins) optional: run warns, re-run completes. Clone must stay: everything points at it. `"${FLINT}"` in settings string = clone path.
 
-## What lands where
+## Targets
+
+| Target | Detected when | Surfaces | flint writes |
+|---|---|---|---|
+| `claude` | always | Claude Code CLI, Desktop Code tab | `$CLAUDE_CONFIG_DIR`: table below |
+| `antigravity` | any of `~/.gemini/antigravity-cli/` (CLI `agy`), `~/.gemini/antigravity/` (App), `~/.gemini/antigravity-ide/` (IDE) exists | `agy`, App, IDE | one link `~/.gemini/config/plugins/flint` → `<clone>/.cache/antigravity/flint/` |
+
+Not detected → no file, no dir for that target. Detection by dir, not binary on `PATH` (CI has none).
+
+**Antigravity plugin.** Generated each install into `<clone>/.cache/antigravity/flint/` (gitignored): `plugin.json` = `{"name": "flint"}`, `rules/<file>.md` = one wrapper per `rules/*.md` plus `acf.md` for `output-styles/acf.md`. Wrapper = `trigger: always_on` frontmatter + one include `@[<name>](<absolute clone path>)`; agy strips the included file's frontmatter. Absolute path: a relative include resolves from the link's folder, `~/.gemini/config/plugins/flint/rules/`. agy cuts a rule file at 24,000 B after includes (test). Equal bytes not rewritten; wrapper of a deleted rule goes. Off switch: `agy plugin disable flint` (agy writes that to its `config.json`), or `--uninstall`.
+
+## What lands where (`claude`)
 
 | Repo | Config dir |
 |---|---|
@@ -31,7 +42,9 @@ Plus:
 
 ## Ownership
 
-- `<config dir>/.flint-state.json` = only source of ownership: forced keys/sub-keys, defaults flint set (with value), env, plugin dirs, links (project plugin links too). Prune and `--uninstall` touch nothing outside it. Never prune by guess.
+- `<config dir>/.flint-state.json` = only source of ownership, for every target: forced keys/sub-keys, defaults flint set (with value), env, plugin dirs, links (project plugin links and the Antigravity plugin link too). Prune and `--uninstall` touch nothing outside it. Never prune by guess. A product that disappears: its links go on the next run.
+- Never written (product- or tool-owned): Antigravity `~/.gemini/config/config.json` (plugin on/off, permission grants), `hooks.json` (herdr, ai-memory), `plugins.json`, `skills.json`, `import_manifest.json`, `~/.gemini/antigravity-cli/settings.json` (rewritten by `agy` at runtime). No `agy plugin install`: it copies, the copy goes stale.
+- **Trap:** never run `agy plugin <sub> --help`. `agy` runs `<sub>` with `--help` as its argument: on 2026-12-07 `agy plugin uninstall --help` ran an uninstall. Help: `agy help plugin`.
 - Next run removes what flint stopped shipping. User files, keys, hooks (e.g. herdr) and links never touched.
 - Old style hook (removed, ADR [0011](../adr/0011-remove-style-hook-and-windows.md)): install and `--uninstall` strip every `hooks` entry whose command contains `flint-style.sh`, any clone path; an event left empty goes. flint registers no hook.
 - Default = flint's only while it holds flint's value. User edit → user's. Never overwrite.
@@ -40,14 +53,15 @@ Plus:
 - User `settings.json` must be a JSON object: invalid JSON or any other top-level value ends install and `--uninstall` with a message, nothing written.
 - `env`: created only to write a value. Install replaces an `env` that is not an object (forced from `env.sh`); `--uninstall` leaves it as it is. An `env` left empty after flint removes its own keys goes, whoever created it (empty `env` sets nothing; state does not record who created it).
 - Write order: settings before network/CLI steps, state right after them. Crash in fetch or `claude plugin` must not leave settings without state that names them.
-- Windows unsupported (`WINDOWS` gate, `os.name == 'nt'`): install and `--uninstall` only strip old style-hook entries, print that Windows is unsupported, write nothing else.
+- Windows unsupported (`WINDOWS` gate, `os.name == 'nt'`): install and `--uninstall` only strip old style-hook entries, print that Windows is unsupported, write nothing else, in no target.
 
 ## Edit loop
 
 | Changed | Action |
 |---|---|
-| skill, agent, rule, output style, mod, statusline | none, live at once (link) |
-| new or removed skill, agent, rule, output style | `./install.sh` (one link each) |
+| skill, agent, rule, output style, mod, statusline | none, live at once (link; Antigravity: include, re-read before each turn) |
+| new or removed skill, agent, rule, output style | `./install.sh` (one link each; Antigravity: one wrapper each) |
+| Antigravity installed or removed | `./install.sh` (adds or drops the plugin link) |
 | `settings.json`, `settings.defaults.json`, `env.sh`, `external-skills.txt`, `external-plugins.txt` | `./install.sh` |
 | external skill or plugin upstream | `./install.sh` (pulls HEAD) |
 | other machine | `git pull && ./install.sh` |
@@ -55,7 +69,7 @@ Plus:
 
 ## Uninstall and arguments
 
-`./install.sh --uninstall` (or `python3 uninstall.py`): removes exactly what flint added. Installed plugins stay. `--help` or `-h` prints the command list (stdout, exit 0). Any other argument: `flint install: unknown argument <arg>` plus the list on stderr, exit 2. Both write nothing. The list is `USAGE` in `install.py`, not the docstring: `python3 -OO` strips docstrings.
+`./install.sh --uninstall` (or `python3 uninstall.py`): removes exactly what flint added, in every target; every file in `~/.gemini/config/` ends byte-identical to before install (a `plugins/` dir flint created stays, empty). The generated plugin in `.cache/` stays. Installed plugins stay. `--help` or `-h` prints the command list (stdout, exit 0). Any other argument: `flint install: unknown argument <arg>` plus the list on stderr, exit 2. Both write nothing. The list is `USAGE` in `install.py`, not the docstring: `python3 -OO` strips docstrings.
 
 ## Test seams
 
