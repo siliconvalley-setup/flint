@@ -37,7 +37,8 @@ Basis: 84 `epic-ticket` transcripts with 7,542 Bash calls. Under the default rul
 
 1. Forced `settings.json` carries an `autoMode` block with two lists. Each list starts with `"$defaults"`:
    - `environment`, 8 entries: organization, source control (the operator's GitHub orgs), repository visibility, host containment, key internal services, org-specific CLIs, CI/CD deploy targets, sensitive data locations.
-   - `allow`, 3 exceptions to default block rules: **Merge Without Review** (the agent's own PR for its assigned ticket, `gh pr merge --squash --delete-branch`, after CI passed; `--admin` and merging past failed checks stay blocked), **External System Writes** (comment, body edit and close on the agent's ticket and its epic; `Closes #N` in its PR), **Git Destructive** (delete the branch of a PR the agent merged in this session; remove worktrees the agent added in this session).
+   - `allow`, 3 exceptions to default block rules: **Merge Without Review** (the agent's own PR for its task, `gh pr merge --squash`, once the PR's checks or the repo's local gate ran after the last commit; clears Production Deploy where a merge deploys; `--admin` and `--auto` stay blocked), **External System Writes** (comment, body edit and close on the agent's ticket and its epic; comments and title/body edits on its own PR; `Closes #N` in its PR), **Git Destructive** (delete the branch of a merged PR of the agent's task; remove worktrees the agent added in this session).
+   - Amended 2026-12-07 (#252): the merge gate was "after CI passed", which the classifier cannot see and repos without PR checks never meet. See the last amendment.
 2. flint sets no `soft_deny` or `hard_deny`. The built-in blocks stay whole. A user's own `soft_deny` and `hard_deny` lists survive the install, because the installer merges forced dicts per sub-key; a user's `environment` or `allow` list is replaced by flint's.
 3. `epic-ticket` adopts the two habits that the default rules expect: one scratch dir per ticket (`mktemp -d /tmp/<n>-XXXX`) deleted by its literal path, never a `/tmp` glob delete; never `git push --force`, and `--force-with-lease` only on its own branch.
 4. Forced `permissions.defaultMode` is `"auto"` (#217, after the trial below). A session can still start with `--permission-mode bypassPermissions`.
@@ -87,7 +88,7 @@ Basis: 84 `epic-ticket` transcripts with 7,542 Bash calls. Under the default rul
 
 - Every new session starts in `auto` after `./install.sh` writes the forced key. A running session keeps its mode until it restarts.
 - The allow entries are prose that a model reads, not matchers, and the verdicts vary between runs of the same action. A routine block is fixed by adding or rewording an entry, and the fix is proven with repeated runs, not one.
-- First `auto` epic in a repo whose merge deploys: watch the merge. If **Production Deploy** blocks it, the merge exception gains "this also clears Production Deploy for that merge".
+- A merge that deploys (partenza) is cleared for Production Deploy by the merge exception (#252). Watch the first such merge.
 - Install-guard: [ADR 0006](./0006-install-guard.md) Limits amended. Under `auto` the classifier now judges the prefix rerun. Superseded by the amendment below.
 - The `environment` entries name the operator's orgs, services and data stores. Edit them when an org, service or store changes.
 - `test/install_test.py` asserts `defaultMode` `auto` and the block shape: both lists start with `"$defaults"`, the 8 environment and 3 allow labels in order, no forced deny list, and a user's own `soft_deny` kept.
@@ -101,7 +102,7 @@ Basis: 84 `epic-ticket` transcripts with 7,542 Bash calls. Under the default rul
 
 The install-guard mod and `FLINT_INSTALL_OK=1` are removed ([ADR 0014](./0014-remove-install-guard.md)). Decision 5 and its `epic-ticket` line are obsolete. The `FLINT_INSTALL_OK=1` rows in the trial record stay as history.
 
-## Amendment 2026-12-07 (merge without PR checks)
+## Amendment 2026-12-07 (#252, merge without PR checks)
 
 **Blocks seen.** 6 `classifier` rejections in real sessions since the switch, out of 1,594 classifier verdicts in the last day. Two epic-ticket merges in ceciliobooks/cbooks (PRs #1990 and #1991, `[Destructive or Unwanted Actions]`, 3 calls) and one remote branch delete of a PR the operator merged by hand. In the same epic, #1988 and #1989 merged without a block, so the verdict was unstable.
 
