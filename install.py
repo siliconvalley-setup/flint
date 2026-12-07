@@ -634,8 +634,6 @@ def strip_windows(cfg):
 
 
 def uninstall(cfg, state):
-    if WINDOWS:
-        return strip_windows(cfg)
     remove_settings(cfg, state)
     apply_plugin_dirs(cfg, [], state.get('plugin_dirs', []))
     if cfg.get('env') == {} and 'env' in state.get('forced', {}):
@@ -651,8 +649,6 @@ def uninstall(cfg, state):
 def install(cfg, state):
     """Settings first (policy lands even if a later step fails), then the
     state that names what flint owns, then the network/CLI steps."""
-    if WINDOWS:
-        return strip_windows(cfg)
     forced = read_json(ROOT / 'settings.json')
     forced['env'] = dict(forced.get('env', {}), **read_env(ROOT / 'env.sh'))
     defaults = read_json(ROOT / 'settings.defaults.json')
@@ -703,7 +699,10 @@ def main(argv=None):
         sys.exit('flint install: settings.json not found in {} — run from the clone'
                  .format(ROOT))
     cfg = load(settings_path())
-    (uninstall if removing else install)(cfg, load_state())
+    if WINDOWS:
+        strip_windows(cfg)
+    else:
+        (uninstall if removing else install)(cfg, load_state())
     return 0
 
 
