@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Apply flint to Claude Code's config dir and to each other target it
-detects: Antigravity (ADR 0015). Idempotent.
+detects: Antigravity, OpenCode (ADR 0015). Idempotent.
 
 Run from the clone. Everything points at this clone, so an edit to a skill,
 agent, rule or output style takes effect at once; settings.json, its defaults
@@ -290,6 +290,71 @@ def write_agy_plugin(dst, root=ROOT):
         p = dst / rel
         if not (p.is_file() and p.read_text(encoding='utf-8') == text):
             p.write_text(text, encoding='utf-8')
+
+
+# ── OpenCode target: CLI, TUI and desktop share one service (ADR 0015) ────────
+# flint writes two `instructions` entries in the global plain-JSON config and
+# one link per skill in <root>/skills/, which outranks ~/.agents/skills/.
+# Never written: opencode.jsonc, cli.json, service.json, AGENTS.md, plugins/.
+def opencode_root():
+    """OpenCode's global config dir, resolved as OpenCode resolves it."""
+    xdg = os.environ.get('XDG_CONFIG_HOME') or str(Path.home() / '.config')
+    return Path(os.environ.get('OPENCODE_CONFIG_DIR') or os.path.join(xdg, 'opencode'))
+
+
+def opencode_entries(root=ROOT):
+    """The rules as one glob (a new rule is live without a reinstall), and the style."""
+    return [(root / 'rules').as_posix() + '/*.md', (root / 'output-styles' / 'acf.md').as_posix()]
+
+
+def apply_list_entries(cfg, key, entries, prev):
+    """Drop the entries flint added last run (prev), then append each current
+    one the list does not hold yet; the user's entries keep their place. The
+    key is created only to write, and goes when flint's removal empties it.
+    Returns the entries flint added; a non-list value is the user's: None."""
+    have = cfg.get(key, [])
+    if not isinstance(have, list):
+        return None
+    kept = list(have)
+    for e in prev:                     # flint appended it: drop the last one
+        if e in kept:
+            del kept[len(kept) - 1 - kept[::-1].index(e)]
+    added = [e for e in entries if e not in kept]
+    if kept + added:
+        cfg[key] = kept + added
+    elif have:
+        del cfg[key]
+    return added
+
+
+def opencode_configs(prev, detected):
+    """{opencode.json: object} for the detected root and each file the last run
+    wrote. Loaded before any write: an invalid one aborts with nothing changed."""
+    paths = set(prev) | ({str(opencode_root() / 'opencode.json')} if detected else set())
+    return {p: load(Path(p)) for p in sorted(paths)}
+
+
+def write_opencode(configs, entries, prev):
+    """Hold `entries` in each config named in entries ({path: [...]}), none in
+    the others. A file flint created goes when removal leaves `{}`. Returns the
+    state record {path: {"created": bool, "instructions": [...]}}."""
+    out = {}
+    for p, cfg in configs.items():
+        path, rec = Path(p), prev.get(p, {})
+        existed = path.is_file()
+        created = rec.get('created', False) if existed else True
+        added = apply_list_entries(cfg, 'instructions', entries.get(p, []),
+                                   rec.get('instructions', []))
+        if added is None:
+            warn('{}: `instructions` is not a list; left as is'.format(path))
+        elif created and not cfg:
+            if existed:
+                path.unlink()
+        elif added or (existed and rec.get('instructions')):   # flint's change only
+            save(path, cfg)
+        if added:
+            out[p] = {'created': created, 'instructions': added}
+    return out
 
 
 # ── Settings: forced policy + defaults ─────────────────────────────────────────
@@ -677,9 +742,12 @@ def strip_windows(cfg):
 
 
 def uninstall(cfg, state):
+    prev = state.get('list_entries', {})
+    configs = opencode_configs(prev, False)   # may abort: before any write
     remove_settings(cfg, state)
     apply_plugin_dirs(cfg, [], state.get('plugin_dirs', []))
     save(settings_path(), remove(cfg))
+    write_opencode(configs, {}, prev)
     remove_links(state.get('links', {}))
     if state_path().exists():
         state_path().unlink()
@@ -693,6 +761,9 @@ def install(cfg, state):
     forced['env'] = dict(forced.get('env', {}), **read_env(ROOT / 'env.sh'))
     defaults = read_json(ROOT / 'settings.defaults.json')
     plugins = plugin_specs()
+    opencode = opencode_root()
+    opencode = opencode if opencode.is_dir() else None
+    configs = opencode_configs(state.get('list_entries', {}), opencode)   # may abort: before any write
     new_state = {
         'forced': apply_forced(cfg, forced, state.get('forced', {})),
         'plugin_dirs': apply_plugin_dirs(cfg, mod_dirs() + place_plugins(plugins)[0],
@@ -701,6 +772,10 @@ def install(cfg, state):
         'links': state.get('links', {}),
     }
     save(settings_path(), remove(cfg))
+    entries = {str(opencode / 'opencode.json'): opencode_entries()} if opencode else {}
+    lists = write_opencode(configs, entries, state.get('list_entries', {}))
+    if lists:
+        new_state['list_entries'] = lists
     save(state_path(), new_state)
 
     fetch_external(external_specs() + list(dict.fromkeys(
@@ -717,7 +792,9 @@ def install(cfg, state):
     sources = link_sources()
     new_state['links'], held = apply_links(
         [(config_dir() / kind / name, src) for kind, name, src in sources]
-        + plugin_links + agy_pairs(sources), old_links)
+        + plugin_links + agy_pairs(sources)
+        + [(opencode / 'skills' / name, src) for kind, name, src in sources
+           if opencode and kind == 'skills'], old_links)
     remove_links({l: t for l, t in old_links.items() if l not in new_state['links']})
     if mod_dirs() + dirs != new_state['plugin_dirs']:
         new_state['plugin_dirs'] = apply_plugin_dirs(cfg, mod_dirs() + dirs,

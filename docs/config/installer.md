@@ -1,7 +1,7 @@
 ---
 type: Component
 title: Installer (install.py)
-description: What install.sh writes to each target (Claude config dir, Antigravity), ownership rules, held-path block, files flint never writes, plugins, edit loop, uninstall.
+description: What install.sh writes to each target (Claude config dir, Antigravity, OpenCode), ownership rules, held-path block, files flint never writes, plugins, edit loop, uninstall.
 tags: [config, installer]
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:26:14Z }
@@ -17,12 +17,19 @@ Applies config to each target it detects (ADR [0015](../adr/0015-multi-product-t
 |---|---|---|---|
 | `claude` | always | Claude Code CLI, Desktop Code tab | `$CLAUDE_CONFIG_DIR`: table below |
 | `antigravity` | any of `~/.gemini/antigravity-cli/` (CLI `agy`), `~/.gemini/antigravity/` (App), `~/.gemini/antigravity-ide/` (IDE) exists | `agy`, App, IDE | one link `~/.gemini/config/plugins/flint` → `<clone>/.cache/antigravity/flint/`; one link per flint skill (local and external) in `~/.gemini/config/skills/` |
+| `opencode` | its config root exists: `$OPENCODE_CONFIG_DIR`, else `$XDG_CONFIG_HOME/opencode`, else `~/.config/opencode` (OpenCode's own order; with `OPENCODE_CONFIG_DIR` set only that dir is written) | OpenCode CLI, TUI, desktop (one shared background service) | two `instructions` entries in `<root>/opencode.json`; one link per flint skill (local and external) in `<root>/skills/` |
 
 Not detected → no file, no dir for that target. Detection by dir, not binary on `PATH` (CI has none).
 
 **Antigravity plugin.** Generated each install into `<clone>/.cache/antigravity/flint/` (gitignored): `plugin.json` = `{"name": "flint"}`, `rules/<file>.md` = one wrapper per `rules/*.md` plus `acf.md` for `output-styles/acf.md`. Wrapper = `trigger: always_on` frontmatter + one include `@[<name>](<absolute clone path>)`; agy strips the included file's frontmatter. Absolute path: a relative include resolves from the link's folder, `~/.gemini/config/plugins/flint/rules/`. agy cuts a rule file at 24,000 B after includes (test). Equal bytes not rewritten; wrapper of a deleted rule goes. Off switch: `agy plugin disable flint` (agy writes that to its `config.json`), or `--uninstall`.
 
 **Antigravity skills.** One link `~/.gemini/config/skills/<name>` per flint skill, local and external, the same set as `claude` `skills/`. CLI, App and IDE read that dir, so skills keep plain names (`brainstorming`, not plugin-style `flint:brainstorming`) and the rules' skill calls resolve. Links in state `links`: a skill flint stops shipping loses its link next run. `~/.gemini/skills/` and `~/.gemini/antigravity-cli/skills/` (CLI-only) and the `skills.json` manifest are never written. User copy at a flint skill path stays and is listed in the held-path block (operator's first run: 25 stale copies).
+
+**OpenCode instructions.** `<root>/opencode.json` (plain JSON) gets two `instructions` entries, appended after the user's: `<clone>/rules/*.md` (glob: a new rule is live without a reinstall) and `<clone>/output-styles/acf.md`. OpenCode sends the rule frontmatter raw. An entry the user already lists is not added again and stays theirs. Key and file created only to write. State `list_entries` records the entries flint added and whether flint created the file. A pre-existing file is rewritten in flint's JSON form (2-space indent, as `settings.json`); `--uninstall` drops flint's entries (and the key, if that empties it), so a file in that form ends byte-identical, and deletes the file when flint created it and `{}` is left. Invalid JSON or a non-object: install and `--uninstall` stop with a message, nothing written in any target. A non-list `instructions` is the user's: warned, left as is. A user `opencode.jsonc` is never written; OpenCode loads `opencode.json`, then `opencode.jsonc`, and concatenates their `instructions`.
+
+**OpenCode skills.** One link `<root>/skills/<name>` per flint skill, the same set as `claude` `skills/`. `<root>/skills/` outranks `~/.agents/skills/` and `~/.claude/skills/`, so flint's version wins on a shared name. Links in state `links`; held paths go to the held-path block.
+
+**OpenCode root via the service.** An `OPENCODE_CONFIG_DIR` set only with `opencode service set env` is invisible to `./install.sh`: export it in the shell too before you run it, else flint writes the default root.
 
 ## What lands where (`claude`)
 
@@ -44,13 +51,13 @@ Plus:
 
 ## Ownership
 
-- `<config dir>/.flint-state.json` = only source of ownership, for every target: forced keys/sub-keys, defaults flint set (with value), env, plugin dirs, links (project plugin links, the Antigravity plugin and skill links too). Prune and `--uninstall` touch nothing outside it. Never prune by guess. A product that disappears: its links go on the next run.
-- Never written (product- or tool-owned): Antigravity `~/.gemini/config/config.json` (plugin on/off, permission grants), `hooks.json` (herdr, ai-memory), `plugins.json`, `skills.json`, `import_manifest.json`, `~/.gemini/antigravity-cli/settings.json` (rewritten by `agy` at runtime), CLI-only skill roots `~/.gemini/skills/` and `~/.gemini/antigravity-cli/skills/`. No `agy plugin install`: it copies, the copy goes stale.
+- `<config dir>/.flint-state.json` = only source of ownership, for every target: forced keys/sub-keys, defaults flint set (with value), env, plugin dirs, links (project plugin links, the Antigravity plugin and skill links, the OpenCode skill links too), list entries (OpenCode `instructions`, per file, with `created`). Prune and `--uninstall` touch nothing outside it. Never prune by guess. A product that disappears: its links go on the next run.
+- Never written (product- or tool-owned): Antigravity `~/.gemini/config/config.json` (plugin on/off, permission grants), `hooks.json` (herdr, ai-memory), `plugins.json`, `skills.json`, `import_manifest.json`, `~/.gemini/antigravity-cli/settings.json` (rewritten by `agy` at runtime), CLI-only skill roots `~/.gemini/skills/` and `~/.gemini/antigravity-cli/skills/`. No `agy plugin install`: it copies, the copy goes stale. OpenCode `opencode.jsonc`, `cli.json`, `service.json`, `AGENTS.md` (writing it turns off OpenCode's `~/.claude/CLAUDE.md` fallback), `plugins/`.
 - **Trap:** never run `agy plugin <sub> --help`. `agy` runs `<sub>` with `--help` as its argument: on 2026-12-07 `agy plugin uninstall --help` ran an uninstall. Help: `agy help plugin`.
 - Next run removes what flint stopped shipping. User files, keys, hooks (e.g. herdr) and links never touched.
 - Old style hook (removed, ADR [0011](../adr/0011-remove-style-hook-and-windows.md)): install and `--uninstall` strip every `hooks` entry whose command contains `flint-style.sh`, any clone path; an event left empty goes. flint registers no hook.
 - Default = flint's only while it holds flint's value. User edit → user's. Never overwrite.
-- User file, dir or link where flint wants a link stays, unlinked, not in state; its version loads, flint's does not. **Held-path block:** the run ends with one warning block, every such path in every target (Claude config dir, project plugin links, Antigravity), sorted, one `rm -r <path>` per line (shell-quoted); a user link adds `# -> <its target>`. No other per-path warning. After the operator removes them, the next run links. flint never deletes a held path.
+- User file, dir or link where flint wants a link stays, unlinked, not in state; its version loads, flint's does not. **Held-path block:** the run ends with one warning block, every such path in every target (Claude config dir, project plugin links, Antigravity, OpenCode), sorted, one `rm -r <path>` per line (shell-quoted); a user link adds `# -> <its target>`. No other per-path warning. After the operator removes them, the next run links. flint never deletes a held path.
 - ai-memory `auth-token`: not flint's (ai-memory 3.7.x manages it). Old state key `ai_memory_link` ignored, dropped on next install; its link untouched.
 - User `settings.json` must be a JSON object: invalid JSON or any other top-level value ends install and `--uninstall` with a message, nothing written.
 - `env`: created only to write a value. Install replaces an `env` that is not an object (forced from `env.sh`); `--uninstall` leaves it as it is. An `env` left empty after flint removes its own keys goes, whoever created it (empty `env` sets nothing; state does not record who created it).
@@ -61,9 +68,10 @@ Plus:
 
 | Changed | Action |
 |---|---|
-| skill, agent, rule, output style, mod, statusline | none, live at once (link; Antigravity: skill link, rule include re-read before each turn) |
-| new or removed skill, agent, rule, output style | `./install.sh` (one link each; Antigravity: one skill link or wrapper each) |
+| skill, agent, rule, output style, mod, statusline | none, live at once (link; Antigravity: skill link, rule include re-read before each turn; OpenCode: skill link, `instructions` files reloaded on change) |
+| new or removed skill, agent, rule, output style | `./install.sh` (one link each; Antigravity: one skill link or wrapper each; OpenCode: one skill link each, a new rule needs none: the glob covers it) |
 | Antigravity installed or removed | `./install.sh` (adds or drops the plugin and skill links) |
+| OpenCode installed or removed, `OPENCODE_CONFIG_DIR` changed | `./install.sh` (adds or drops the `instructions` entries and skill links; a root no longer resolved loses them) |
 | `settings.json`, `settings.defaults.json`, `env.sh`, `external-skills.txt`, `external-plugins.txt` | `./install.sh` |
 | external skill or plugin upstream | `./install.sh` (pulls HEAD) |
 | other machine | `git pull && ./install.sh` |
@@ -71,7 +79,7 @@ Plus:
 
 ## Uninstall and arguments
 
-`./install.sh --uninstall` (or `python3 uninstall.py`): removes exactly what flint added, in every target; every file and link in `~/.gemini/config/` ends byte-identical to before install, user skill copies included (a `plugins/` or `skills/` dir flint created stays, empty). The generated plugin in `.cache/` stays. Installed plugins stay. `--help` or `-h` prints the command list (stdout, exit 0). Any other argument: `flint install: unknown argument <arg>` plus the list on stderr, exit 2. Both write nothing. The list is `USAGE` in `install.py`, not the docstring: `python3 -OO` strips docstrings.
+`./install.sh --uninstall` (or `python3 uninstall.py`): removes exactly what flint added, in every target; every file and link in `~/.gemini/config/` ends byte-identical to before install, user skill copies included (a `plugins/` or `skills/` dir flint created stays, empty); the OpenCode root loses flint's `instructions` entries and skill links (`opencode.json` as above, a `skills/` dir flint created stays, empty). The generated plugin in `.cache/` stays. Installed plugins stay. `--help` or `-h` prints the command list (stdout, exit 0). Any other argument: `flint install: unknown argument <arg>` plus the list on stderr, exit 2. Both write nothing. The list is `USAGE` in `install.py`, not the docstring: `python3 -OO` strips docstrings.
 
 ## Test seams
 
