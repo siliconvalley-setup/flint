@@ -902,6 +902,17 @@ def test_a_rule_removed_from_the_repo_loses_its_antigravity_wrapper():
         assert not (rules / 'coding.md').exists()
 
 
+def test_the_plugin_link_goes_when_antigravity_is_removed():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home = make_clone(d).resolve(), agy_home(d)
+        link = home / '.gemini' / 'config' / 'plugins' / 'flint'
+        assert run_cli(Path(d) / 'cfg', root=clone, home=home).returncode == 0
+        assert link.is_symlink()
+        (home / '.gemini' / 'antigravity-cli').rmdir()
+        assert run_cli(Path(d) / 'cfg', root=clone, home=home).returncode == 0
+        assert not link.is_symlink() and not link.exists()
+
+
 def test_no_antigravity_product_no_antigravity_file():
     with tempfile.TemporaryDirectory() as d:
         clone, home = make_clone(d).resolve(), Path(d) / 'home'

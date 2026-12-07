@@ -47,6 +47,8 @@ ADR 0010 dropped Chat and Cowork because flint fed them derivados: lossy copies 
    - OpenCode: `opencode.jsonc`, `cli.json`, `service.json`, `AGENTS.md`, `plugins/`.
 7. No `--target` flag: no story needs it, and `agy plugin disable flint` is the native toggle. The Windows gate (ADR [0011](./0011-remove-style-hook-and-windows.md)) is unchanged: no target is written there.
 
+Slices (epic #97): Antigravity rules and style land with #239; Antigravity skill links with #240; the `opencode` target with #241. Until each lands, its row above is decided, not live; `docs/config/installer.md` lists what the installer writes today.
+
 ## Considered options
 
 - **Per-target class hierarchy** (`TargetInstaller`): rejected. `install.py` is functional; a target is a list of link pairs that joins the one `apply_links()` call.
@@ -55,7 +57,7 @@ ADR 0010 dropped Chat and Cowork because flint fed them derivados: lossy copies 
 - **Plugin-bundled skills**: rejected. agy names them `<plugin>:<skill>` (`flint:brainstorming`), but the rules call skills by plain name.
 - **Relative includes** in a static plugin: rejected (Decision 4).
 - **One concatenated `AGENTS.md`** in the plugin: rejected. All sources together are 16,208 B today, and every new rule moves one file toward the 24,000 B cap.
-- **`trigger` frontmatter in the repo rules**, linked directly: kept as the fallback if probe P1 (#97) shows that the wrappers or their includes do not load. Claude Code ignores the field; OpenCode would send it raw.
+- **`trigger` frontmatter in the repo rules**, linked directly: rejected while the wrappers work; it is the fallback if probe P1 (#97) shows that the wrappers or their includes do not load. Claude Code ignores the field; OpenCode would send it raw.
 - **OpenCode `~/.config/opencode/AGENTS.md`**: rejected. It is the user's file, and writing it turns off OpenCode's `~/.claude/CLAUDE.md` fallback.
 - **OpenCode agent `system` prompt**: rejected. It replaces OpenCode's whole base prompt.
 - **OpenCode TypeScript plugin** with a `context` hook: rejected. Code to maintain, where a config entry does the job.

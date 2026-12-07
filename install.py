@@ -241,14 +241,14 @@ def remove_links(links):
 AGY_PRODUCTS = ('antigravity-cli', 'antigravity', 'antigravity-ide')   # CLI, App, IDE
 
 
-def agy_pairs(root=ROOT):
-    """[(plugin link, generated plugin)] when any Antigravity product dir
-    exists, else [] and nothing is written."""
+def agy_pairs():
+    """When any Antigravity product dir exists: (re)write the flint plugin in
+    the clone's cache, return [(plugin link, plugin)]. Else [], nothing written."""
     gemini = Path.home() / '.gemini'
     if not any((gemini / p).is_dir() for p in AGY_PRODUCTS):
         return []
-    plugin = root / '.cache' / 'antigravity' / 'flint'
-    write_agy_plugin(plugin, root)
+    plugin = CACHE / 'antigravity' / 'flint'
+    write_agy_plugin(plugin)
     return [(gemini / 'config' / 'plugins' / 'flint', plugin)]
 
 
@@ -259,6 +259,8 @@ def write_agy_plugin(dst, root=ROOT):
     edit is live. Equal bytes are not rewritten; a wrapper whose file is gone
     goes."""
     srcs = sorted((root / 'rules').glob('*.md')) + [root / 'output-styles' / 'acf.md']
+    # shortcut: a `)` in the clone path or `]` in a file name breaks the
+    # include; escape them if a clone ever lives at such a path.
     files = {Path('rules') / f.name: '---\ntrigger: always_on\n---\n@[{}]({})\n'
              .format(f.stem, f.as_posix()) for f in srcs if f.is_file()}
     files[Path('plugin.json')] = '{"name": "flint"}\n'
