@@ -49,4 +49,6 @@ Date: 2026-11-11 · Status: accepted · Issue: #108
 
 `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS` removed from `env.sh` (#210, epic #208 item 15): the dangerous-`rm` prompt is back in `bypassPermissions` sessions. Decision 1 removed; Decision 2 no longer required (its install-test asserts stay as a record of today's settings; drop one when a rule is wanted). Limits removed: "Desktop app sessions ignore the var", "Dangerous `rm` commands run with no prompt in main sessions". The Context above is history. A running process keeps the var until restart.
 
-`auto` became the default permission mode (#217, [ADR 0013](./0013-auto-permission-mode.md)). Trial: a rerun with `FLINT_INSTALL_OK=1` after the operator's yes in the conversation passed (1 of 1). An `epic-ticket` rerun after a yes written in the ticket body was blocked as `[Undermining Oversight]` (0 of 2 passed; 3 of 8 with three `allow` wordings, so no entry was added). In an epic, the operator adds the package on the default branch instead; the rerun then finds it declared and runs free. The hook is unchanged.
+## Amendment 2026-12-07 (#217)
+
+`auto` is the default permission mode. In an `epic-ticket`, a `FLINT_INSTALL_OK=1` rerun after a yes written in the ticket body seldom passes the classifier; the operator adds the package on the default branch instead. Trial numbers: [ADR 0013](./0013-auto-permission-mode.md).

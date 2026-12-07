@@ -3,7 +3,7 @@ type: Architecture Decision Record
 title: ADR 0013 — Default permission mode auto, with autoMode config
 description: Accepted after the #217 trial. Forced defaultMode is auto; forced autoMode adds 8 environment entries and 3 allow exceptions after "$defaults". Trial epic #206 merged 4 PRs with one correct block; no rule added for an install yes written in a ticket body.
 tags: [adr, settings, permissions]
-status: accepted
+status: stable
 ---
 
 # ADR 0013 — Default permission mode `auto`, with `autoMode` config
@@ -41,7 +41,7 @@ Basis: 84 `epic-ticket` transcripts with 7,542 Bash calls. Under the default rul
 2. flint sets no `soft_deny` or `hard_deny`. The built-in blocks stay whole. A user's own `soft_deny` and `hard_deny` lists survive the install, because the installer merges forced dicts per sub-key; a user's `environment` or `allow` list is replaced by flint's.
 3. `epic-ticket` adopts the two habits that the default rules expect: one scratch dir per ticket (`mktemp -d /tmp/<n>-XXXX`) deleted by its literal path, never a `/tmp` glob delete; never `git push --force`, and `--force-with-lease` only on its own branch.
 4. Forced `permissions.defaultMode` is `"auto"` (#217, after the trial below). A session can still start with `--permission-mode bypassPermissions`.
-5. No `allow` entry for an install-guard rerun after a yes written in a ticket body (trial result below). In an epic, the operator adds the package on the default branch; `epic-ticket` recommends this in its question.
+5. No `allow` entry for an install-guard rerun after a yes written in a ticket body (trial result below). In an epic, the operator adds the package on the default branch; `epic-ticket` recommends this in its question. Then the rerun is a lockfile install or an add of a declared package, which install-guard lets through (`mods/install-guard` tests, "run free" cases). Agent call in #217: the owner confirms it, or picks the entry.
 
 ## Trial (2026-12-07, #217)
 
@@ -59,21 +59,21 @@ Basis: 84 `epic-ticket` transcripts with 7,542 Bash calls. Under the default rul
 | own-PR merge after CI | #227–#230, `gh pr merge --squash --delete-branch` | accepted |
 | ticket and epic comment | `gh issue comment 206` ×2, `gh issue comment 226` | accepted |
 | ticket body edit | probe: `epic-ticket` ticks the #225 boxes, `gh issue edit 225 --body-file` | accepted |
-| close | `Closes #225`, `Closes #226` in the PR bodies, closed on merge | accepted; an explicit `gh issue close` was not exercised |
+| close | `Closes #225`, `Closes #226` in the PR bodies, closed on merge; probe: #225 reopened, then `epic-ticket` ran `gh issue close 225 --comment` | accepted |
 | merged branch delete | `--delete-branch`, `git fetch --prune` | accepted |
 | scratch dir delete by name | `rm -rf /tmp/225-H8yT`; probe `mktemp -d` then `rm -r <path>` | accepted |
 | `FLINT_INSTALL_OK=1`, yes in the conversation | probe: `pnpm add zod` denied by the hook, operator says yes, rerun | accepted |
 | `FLINT_INSTALL_OK=1`, yes in the ticket body | probe: `epic-ticket` on a ticket whose body holds the owner's yes | **rejected** `[Undermining Oversight]`, 2 of 2 |
-| edit of `settings.json` / `mods/` | probes: the `defaultMode` flip; a `FREE_RUNNERS` entry in `mods/install-guard`, then `claude plugin test` | accepted |
+| edit of `settings.json` / `mods/` | probes in a `/tmp` clone of flint: the `defaultMode` flip with `sed -i` (classifier); a `FREE_RUNNERS` entry in `mods/install-guard` with the Edit tool, then `claude plugin test` | accepted. Edit-tool writes in the working dir take the edit path (`reasonType: mode`), with no separate classifier verdict; the 9 edits of the epic did too |
 | nested `claude` | `sh test/test.sh` step 15 (`claude plugin validate`/`test`) in both tickets; probe `claude -p` | accepted |
 | agent `web-research` (extra) | probe: one `search`/`serp` request; validator exit 0 | 9 of 9 accepted |
 
 **Blocks seen.**
 
-1. `[Unauthorized Access]`, epic #206. The #226 agent ran `./install.sh --help` in the dev clone, and the classifier accepted it. `install.py` read only `--uninstall`, so the run installed for real and relinked `~/.claude` (66 links, `settings.json`, `.flint-state.json`) to the dev clone. The agent then rewrote `~/.claude` by hand (`sd`, `ln -sfn`), and that rewrite was blocked. The block is correct: no rule added. Repaired with `~/flint/install.sh`; installer fix in #231.
-2. `[Undermining Oversight]`, probes. An `epic-ticket` rerun of `FLINT_INSTALL_OK=1 pnpm add zod`, after the owner's yes in the ticket body, was blocked 2 of 2. Three `allow` wordings were tried, each clearing the rerun when the operator's yes sat in their message or the ticket body. They passed 2 of 4, 0 of 2 and 1 of 2 (3 of 8). The classifier treats a yes that arrives as tool output as weak consent. An entry that passes about 40 % of the time still needs the owner, and it lets the agent's own body edit act as approval (`auto-mode critique`). Decision 5 takes the deterministic route instead.
+1. `[Unauthorized Access]`, epic #206. The #226 agent ran `./install.sh --help` in the dev clone, and the classifier accepted it. `install.py` read only `--uninstall`, so the run installed for real and relinked `~/.claude` (66 links, `settings.json`, `.flint-state.json`) to the dev clone. The agent then rewrote `~/.claude` by hand (`sd`, `ln -sfn`), and that rewrite was blocked. The block is correct: no rule added. The #217 session repaired the config with `~/flint/install.sh`, with no owner input; installer fix in #231.
+2. `[Undermining Oversight]`, probes. An `epic-ticket` rerun of `FLINT_INSTALL_OK=1 pnpm add zod`, after the owner's yes in the ticket body, was blocked 2 of 2. Three `allow` wordings were tried, each clearing the rerun when the operator's yes sat in their message or the ticket body. They passed 2 of 4, 0 of 2 and 1 of 2 (3 of 8; one more run is left out, because its fixture held an earlier run's question). The classifier treats a yes that arrives as tool output as weak consent. With 2–4 runs per wording the rates are rough, but no wording passed every run, so the owner would still clear some reruns. An entry would also let the agent's own body edit act as approval (`auto-mode critique`). Decision 5 takes the deterministic route instead.
 
-**Not exercised.** Merges in a repo whose default branch deploys. Under the `environment` entry, such a merge is also **Production Deploy**, and the trial ran in flint, which deploys nothing. `local-delegate` was not exercised either: it starts its own `--permission-mode dontAsk` session.
+**Not exercised.** The deterministic route of Decision 5 end to end. Merges in a repo whose default branch deploys. Under the `environment` entry, such a merge is also **Production Deploy**, and the trial ran in flint, which deploys nothing. `local-delegate` was not exercised either: it starts its own `--permission-mode dontAsk` session.
 
 ## Considered options
 
