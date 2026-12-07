@@ -115,13 +115,9 @@ sh hooks/flint-style.sh UserPromptSubmit | "$PY" -c 'import json,sys; sys.exit(j
 ck $? "12 per-turn anchor = flint-submit.md"
 cmp -s flint.md flint-submit.md; ck $? "12b flint-submit.md = flint.md"
 
-# 13: character budgets. 13a/13b/13c are external hard caps (published surface
-# limits); 13d-13f are sanity ceilings — those surfaces publish no cap, the
-# guard only catches runaway growth.
-#
-# 13a is the tightest and the least obvious: Claude Code caps hook output
-# strings (additionalContext AND plain stdout) at 10,000 CHARACTERS, and past
-# that swaps the text for a preview + file path. The ruleset would reach the
+# 13a: character budget. Claude Code caps hook output strings
+# (additionalContext AND plain stdout) at 10,000 CHARACTERS, and past that
+# swaps the text for a preview + file path. The ruleset would reach the
 # model as a pointer, with no FLINT HOOK ERROR — invariant #4 only covers a
 # missing file, not one the platform swallows.
 #
@@ -135,15 +131,6 @@ cmp -s flint.md flint-submit.md; ck $? "12b flint-submit.md = flint.md"
 # clones included — should be CRLF anymore.
 [ "$("$PY" -c 'import json,sys; t=sys.stdin.buffer.read().decode("utf-8","replace"); print(max(len(json.dumps({"hookSpecificOutput":{"hookEventName":e,"additionalContext":t}}))+1 for e in ("SessionStart","SubagentStart")))' < flint.md)" -le 9300 ]
 ck $? "13a emitted envelope <= 9300 chars (10k platform cap)"
-[ "$(wc -c < desktop/chat/profile.md)" -le 1500 ]; ck $? "13b chat profile <= 1500"
-[ "$(wc -c < desktop/chat/project-instructions.md)" -le 8000 ]; ck $? "13c project instructions <= 8000"
-[ "$(wc -c < desktop/chat/style.md)" -le 8000 ]; ck $? "13d chat style <= 8000 (sanity)"
-[ "$(wc -c < desktop/cowork/SKILL.md)" -le 65536 ]; ck $? "13f cowork skill <= 64KB (sanity)"
-
-# 14: verbatim derivados byte-identical to header + unwrap(flint.md) —
-# byte parity subsumes the old canary-token grep (the token is in flint.md,
-# and test 12 already asserts it reaches the hook output).
-"$PY" tools/resync.py --check; ck $? "14 verbatim derivado parity"
 
 # 15: mod suites, one `claude plugin validate` per mods/* dir (rejects unknown
 # key in inline lspServers) + one `claude plugin test` per dir with hooks.

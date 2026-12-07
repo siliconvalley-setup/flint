@@ -14,7 +14,6 @@ flint = operator's Claude Code config repo + always-on style core. Every trap in
 |---|---|
 | `flint.md`, `flint-submit.md` | [ruleset](docs/style-core/ruleset.md): wording load-bearing, 10,000-char cap, edit both files |
 | `hooks/flint-style.sh` | [hook](docs/style-core/hook.md): 8 invariants, no matcher, JSON on all events |
-| `desktop/` | [desktop](docs/style-core/desktop.md): verbatim derivado regenerated, others re-derived by checklist |
 | `install.py`, `settings*.json`, `env.sh` | [installer](docs/config/installer.md): ownership only from `.flint-state.json` |
 | hook or ruleset release | [consumers](docs/config/consumers.md): tag release |
 | `test/`, `.github/` | [testing](docs/testing.md): CI traps |
@@ -24,4 +23,3 @@ flint = operator's Claude Code config repo + always-on style core. Every trap in
 
 - No state machinery in style core (flags, config files, slash commands, badges, off-switch text).
 - No bashisms. No second hook implementation (ADR [0002](docs/adr/0002-windows-git-bash-required.md)).
-- No hand-edit of `desktop/cowork/SKILL.md`.

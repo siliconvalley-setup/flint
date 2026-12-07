@@ -23,4 +23,4 @@ Keep clone: config dir links point at it. Uninstall: `./install.sh --uninstall`.
 
 ## Credits & license
 
-MIT. Rule "Payload verbatim" and hook invariants derive from [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman) and [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) (both MIT); see [provenance](docs/style-core/ruleset.md#provenance-do-not-paraphrase).
+MIT. Hook invariants derive from [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman) and [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) (both MIT); see [hook engineering](docs/guides/hook-engineering.md).
