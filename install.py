@@ -293,8 +293,9 @@ def write_agy_plugin(dst, root=ROOT):
 
 
 # ── OpenCode target: CLI, TUI and desktop share one service (ADR 0015) ────────
-# flint writes two `instructions` entries in the global plain-JSON config and
-# one link per skill in <root>/skills/, which outranks ~/.agents/skills/.
+# flint writes two `instructions` entries and OPENCODE_KEYS (where absent) in the
+# global plain-JSON config, and one link per skill in <root>/skills/, which
+# outranks ~/.agents/skills/.
 # Never written: opencode.jsonc, cli.json, service.json, AGENTS.md, plugins/.
 def opencode_root():
     """OpenCode's global config dir, resolved as OpenCode resolves it."""
