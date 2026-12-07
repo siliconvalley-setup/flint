@@ -66,6 +66,8 @@ def test_install_forces_policy_and_keeps_user_choices():
         perms = cfg['permissions']
         assert perms['defaultMode'] == 'bypassPermissions'       # forced
         assert not {'WebFetch', 'WebSearch'} & set(perms['deny'])  # ADR 0012: native web tools back
+        assert not {'ListAgents', 'ExitPlanMode'} & set(perms['deny'])  # epic #208 item 19
+        assert 'EnterPlanMode' in perms['deny']
         # ADR 0006 Decision 2 (no longer required, kept as a record): installs go to mods/install-guard.
         assert not [r for r in perms['deny'] + perms.get('ask', []) if r.split('(', 1)[0] in ('Bash', 'Edit', 'Read')]
         assert perms.get('blockReadsOutsideWorkingDirectories') is not True
@@ -73,12 +75,15 @@ def test_install_forces_policy_and_keeps_user_choices():
         mod_files = [p for p in (ROOT / 'mods').rglob('*') if p.is_file() and 'types' not in p.parts]
         assert not [p for p in mod_files if 'PermissionRequest' in p.read_text(encoding='utf-8')]
         assert perms['allow'] == ['Bash(make *)']               # user key in a forced dict
-        assert cfg['autoUpdatesChannel'] == 'latest'
+        assert cfg['autoUpdatesChannel'] == 'stable'
+        for gone in ('enableAllProjectMcpServers', 'disableRemoteControl'):
+            assert gone not in cfg, gone
         assert cfg['disableBundledSkills'] is True
         assert cfg['syncClaudeAiSkills'] is False
-        assert cfg['enabledPlugins']['agents-md@builtin'] is False
+        assert not {'agents-md@builtin', 'cc-plugin-agents-md@builtin'} & set(cfg['enabledPlugins'])
+        assert cfg['enabledPlugins']['cc-plugin-plugin-authoring@builtin'] is False
         assert cfg['model'] == 'sonnet'                          # default, user wins
-        assert cfg['fallbackModel'] == ['opus', 'sonnet']        # default, absent before
+        assert cfg['fallbackModel'] == ['sonnet']                # default, absent before
         assert cfg['outputStyle'] == 'ACF'
         assert cfg['enabledPlugins']['typescript-lsp@claude-plugins-official'] is False
         assert cfg['enabledPlugins']['ai-memory@ai-memory'] is True
@@ -123,13 +128,13 @@ def test_what_flint_stops_shipping_leaves_the_config_dir():
         assert run_cli(cfg_dir, root=clone).returncode == 0
         assert (cfg_dir / 'skills' / 'tdd').is_symlink()
         cfg = read_settings(cfg_dir)
-        cfg['fallbackModel'] = ['sonnet']             # user edits a default
+        cfg['fallbackModel'] = ['opus']               # user edits a default
         (cfg_dir / 'settings.json').write_text(json.dumps(cfg))
 
         shutil.rmtree(str(clone / 'skills' / 'tdd'))
         forced = json.loads((clone / 'settings.json').read_text())
         del forced['autoUpdatesChannel']
-        del forced['enabledPlugins']['agents-md@builtin']
+        del forced['enabledPlugins']['cc-plugin-plugin-authoring@builtin']
         (clone / 'settings.json').write_text(json.dumps(forced))
         defaults = json.loads((clone / 'settings.defaults.json').read_text())
         del defaults['outputStyle'], defaults['fallbackModel']
@@ -140,9 +145,38 @@ def test_what_flint_stops_shipping_leaves_the_config_dir():
         assert not (cfg_dir / 'skills' / 'tdd').exists()
         assert (cfg_dir / 'skills' / 'tdd').is_symlink() is False
         assert 'autoUpdatesChannel' not in cfg
-        assert 'agents-md@builtin' not in cfg['enabledPlugins']
+        assert 'cc-plugin-plugin-authoring@builtin' not in cfg['enabledPlugins']
+        assert cfg['enabledPlugins']['ai-memory@ai-memory'] is True  # default entry stays
         assert 'outputStyle' not in cfg
-        assert cfg['fallbackModel'] == ['sonnet']      # the user's value stays
+        assert cfg['fallbackModel'] == ['opus']        # the user's value stays
+
+
+def test_an_upgrade_prunes_the_keys_flint_stopped_forcing():
+    """An install from the settings before epic #208 (the live machine), then
+    one from this repo: what flint forced and no longer ships leaves."""
+    with tempfile.TemporaryDirectory() as d:
+        clone = make_clone(d)
+        cfg_dir = Path(d) / 'cfg'
+        forced = json.loads((clone / 'settings.json').read_text())
+        forced['permissions']['deny'] += ['ListAgents', 'ExitPlanMode']
+        forced.update(enableAllProjectMcpServers=False, disableRemoteControl=True,
+                      autoUpdatesChannel='latest')
+        forced['enabledPlugins'].update({'agents-md@builtin': False,
+                                         'cc-plugin-agents-md@builtin': False})
+        (clone / 'settings.json').write_text(json.dumps(forced))
+        defaults = json.loads((clone / 'settings.defaults.json').read_text())
+        defaults['fallbackModel'] = ['opus', 'sonnet']
+        (clone / 'settings.defaults.json').write_text(json.dumps(defaults))
+        assert run_cli(cfg_dir, root=clone).returncode == 0
+
+        assert run_cli(cfg_dir).returncode == 0         # this repo's settings
+        cfg = read_settings(cfg_dir)
+        assert not {'ListAgents', 'ExitPlanMode'} & set(cfg['permissions']['deny'])
+        assert 'enableAllProjectMcpServers' not in cfg
+        assert 'disableRemoteControl' not in cfg
+        assert not {'agents-md@builtin', 'cc-plugin-agents-md@builtin'} & set(cfg['enabledPlugins'])
+        assert cfg['autoUpdatesChannel'] == 'stable'
+        assert cfg['fallbackModel'] == ['sonnet']      # flint's old default, so flint's to change
 
 
 def test_a_users_own_file_is_never_replaced_by_a_link():

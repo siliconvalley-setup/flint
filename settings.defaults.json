@@ -1,7 +1,6 @@
 {
   "model": "opus",
   "fallbackModel": [
-    "opus",
     "sonnet"
   ],
   "outputStyle": "ACF",

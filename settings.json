@@ -3,7 +3,6 @@
     "defaultMode": "bypassPermissions",
     "deny": [
       "EnterPlanMode",
-      "ExitPlanMode",
       "AskUserQuestion",
       "DesignSync",
       "NotebookEdit",
@@ -16,13 +15,10 @@
       "CronList",
       "Agent(claude-code-guide)",
       "Agent(statusline-setup)",
-      "ListAgents",
       "EnterWorktree",
       "ExitWorktree"
     ]
   },
-  "enableAllProjectMcpServers": false,
-  "disableRemoteControl": true,
   "disableClaudeAiConnectors": true,
   "disableBundledSkills": true,
   "skillOverrides": {
@@ -32,10 +28,8 @@
   "syncClaudeAiPlugins": false,
   "disableWorkflows": true,
   "enableArtifact": false,
-  "autoUpdatesChannel": "latest",
+  "autoUpdatesChannel": "stable",
   "enabledPlugins": {
-    "agents-md@builtin": false,
-    "cc-plugin-agents-md@builtin": false,
     "cc-plugin-plugin-authoring@builtin": false
   },
   "extraKnownMarketplaces": {
