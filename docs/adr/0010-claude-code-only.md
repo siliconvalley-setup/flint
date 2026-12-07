@@ -1,7 +1,7 @@
 ---
 type: Architecture Decision Record
 title: ADR 0010 — Claude Code only
-description: flint serves Claude Code (CLI, Desktop Code tab) only; Chat and Cowork derivados, resync and unwrap tools, their tests and the "Payload verbatim" rule removed.
+description: Decision 1 superseded by ADR 0015. flint serves Claude Code (CLI, Desktop Code tab) only; Chat and Cowork derivados, resync and unwrap tools, their tests and the "Payload verbatim" rule removed.
 tags: [adr, style-core]
 status: stable
 ---
