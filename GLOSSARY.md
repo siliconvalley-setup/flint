@@ -23,6 +23,8 @@ Glossary only. No implementation details.
   user's value wins.
 - **state file** — `.flint-state.json` in the Claude config dir: what flint
   wrote in every target, the only input to prune and uninstall.
+- **held path** — a path where flint would put a link, but the user's file,
+  dir or link is there. flint keeps it and lists it at the end of the run.
 - **env file** — `env.sh`: the one source for environment values, read by the
   installer and sourceable by a shell.
 - **external skill** — a skill fetched from another repo or npm package
