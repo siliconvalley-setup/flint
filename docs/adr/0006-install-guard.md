@@ -1,7 +1,7 @@
 ---
 type: Architecture Decision Record
 title: ADR 0006 — Install guard
-description: No Bash, Edit or Read permission rules; install-guard mod asks the human for new stacks only; EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS on in CLI.
+description: install-guard mod asks the human for new stacks only, instead of Bash permission rules; EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS removed 2026-12-07 (dangerous-rm prompt back).
 tags: [adr]
 status: stable
 ---
@@ -25,8 +25,8 @@ Date: 2026-11-11 · Status: accepted · Issue: #108
 
 ## Decision
 
-1. `env.sh` exports the var. Agent `~/.bashrc` sources it: CLI and SSH `bash -c` get it.
-2. Forced settings hold no item of the var-off list. Install test asserts each.
+1. Removed 2026-12-07 (amendment below). Was: `env.sh` exports the var. Agent `~/.bashrc` sources it: CLI and SSH `bash -c` get it.
+2. Forced settings hold no item of the var-off list. Install test asserts each. (No longer required 2026-12-07: the var is gone.)
 3. Mod `mods/install-guard`, `tool.call` hook on Bash. Text pipeline: drop heredoc bodies → piped-script check → mask quoted separators → drop comments and redirects → split → shift prefixes and flags → track `cd` → verdict.
 4. Verdicts:
    - free: lockfile installs, updates, removals, scripts, local paths, other commands;
@@ -41,8 +41,10 @@ Date: 2026-11-11 · Status: accepted · Issue: #108
 
 ## Limits
 
-- Desktop app sessions ignore the var (docs). No workaround. Live check not run: agent account has no GUI.
-- Dangerous `rm` commands run with no prompt in main sessions. Subagents keep the check.
 - Text classifier, not a shell parser: installs inside scripts, `bash -c` or `xargs` run ungated. Courtesy gate, not a security boundary.
 - Agent can type the prefix without a yes. No technical stop.
 - On doubt, the command runs. A hook that throws is skipped (fail-open).
+
+## Amendment 2026-12-07
+
+`CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS` removed from `env.sh` (#210, epic #208 item 15): the dangerous-`rm` prompt is back in `bypassPermissions` sessions. Decision 1 removed; Decision 2 no longer required (its install-test asserts stay as a record of today's settings; drop one when a rule is wanted). Limits removed: "Desktop app sessions ignore the var", "Dangerous `rm` commands run with no prompt in main sessions". The Context above is history. A running process keeps the var until restart.

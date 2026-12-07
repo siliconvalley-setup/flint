@@ -7,8 +7,7 @@
 //   - always: scaffolders, system and toolchain installs, piped install scripts.
 // - Free: lockfile installs, updates, removals, scripts, local paths, an add or run of what exists.
 // - Yes: after the human's yes, the agent reruns the segment prefixed with FLINT_INSTALL_OK=1.
-// - No Bash, Edit or Read permission rules: one turns off
-//   CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS (env.sh).
+// - Stands in for Bash permission rules: forced settings hold none (ADR 0006).
 // - Fail-open: a hook that throws is skipped by the mods runtime (no .catch).
 // shortcut: text classifier, not a shell parser; installs inside scripts, `bash -c` or `xargs` run ungated. Courtesy gate, not a security boundary.
 // shortcut: `--filter` checks the cwd's manifests, not the filtered package's; read workspace packages when it asks too often.
