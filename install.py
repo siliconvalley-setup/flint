@@ -143,9 +143,10 @@ def _npm_unpack(package, dst):
 
 
 def external_skills(cache=CACHE):
-    """Skill dirs found in the cache: git/<repo>/skills/<name>/ and
-    npm/<pkg>/package/skills/<name>/."""
-    found = sorted(cache.glob('git/*/skills/*/SKILL.md')) + \
+    """Skill dirs found in the cache: git/<repo>/ (SKILL.md at the repo root,
+    linked as <repo>), git/<repo>/skills/<name>/ and npm/<pkg>/package/skills/<name>/."""
+    found = sorted(cache.glob('git/*/SKILL.md')) + \
+        sorted(cache.glob('git/*/skills/*/SKILL.md')) + \
         sorted(cache.glob('npm/*/package/skills/*/SKILL.md'))
     return [f.parent for f in found]
 
@@ -199,20 +200,20 @@ def _points_at(link, target):
 def apply_links(pairs, owned):
     """Create/re-point each link. `owned` = {link: target} from the last run:
     a link still pointing there is flint's (a moved clone re-points). A real
-    file, or a link the user re-pointed, is theirs: warn and leave it.
-    Returns {link: target} now owned."""
-    now = {}
+    file, or a link the user re-pointed, is theirs: left as is.
+    Returns ({link: target} now owned, [links the user holds])."""
+    now, held = {}, []
     for dst, src in pairs:
         if not _points_at(dst, src):
             if dst.is_symlink() or dst.exists():
                 if not _points_at(dst, owned.get(str(dst))):
-                    warn('{} exists and is not flint\'s; left as is'.format(dst))
+                    held.append(dst)
                     continue
                 dst.unlink()
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.symlink_to(src)
         now[str(dst)] = str(src)
-    return now
+    return now, held
 
 
 def remove_links(links):
@@ -490,43 +491,6 @@ def _ai_memory_behind(plugin_version):
     return bool(have and want and have < want)
 
 
-# ── ai-memory credential ──────────────────────────────────────────────────────
-# `ai-memory hook` (the plugin's) reads its bearer only from
-# <data dir>/auth-token; 3.2.2-3.3.1 ignore AI_MEMORY_AUTH_TOKEN. A link to the
-# machine's secret file keeps one source. Drop once upstream reads the env var.
-def _ai_memory_paths():
-    home = Path(os.environ.get('HOME') or str(Path.home()))
-    # data dir as the binary resolves it: AI_MEMORY_DATA_DIR, else
-    # Rust dirs::data_local_dir() + /ai-memory (XDG_DATA_HOME only if absolute)
-    xdg = os.environ.get('XDG_DATA_HOME', '')
-    if os.environ.get('AI_MEMORY_DATA_DIR'):
-        data = Path(os.environ['AI_MEMORY_DATA_DIR'])
-    elif sys.platform == 'darwin':
-        data = home / 'Library' / 'Application Support' / 'ai-memory'
-    else:
-        data = (Path(xdg) if os.path.isabs(xdg) else home / '.local' / 'share') / 'ai-memory'
-    return (data / 'auth-token', home / '.config' / 'ai-memory-auth-token')
-
-
-def link_ai_memory_token(owned, remove=False):
-    """Create the link where nothing is. `owned` = path of the link flint made
-    (state file); only that link is re-checked, moved or removed. Returns the
-    path flint owns now, or False."""
-    link, secret = _ai_memory_paths()
-    if owned is True:  # older state: flint's link at the old fixed path
-        owned = str(Path(os.environ.get('HOME') or str(Path.home()))
-                    / '.local' / 'share' / 'ai-memory' / 'auth-token')
-    if owned and _points_at(Path(owned), secret):
-        if not remove and secret.is_file() and Path(owned) == link:
-            return owned
-        Path(owned).unlink()
-    if remove or not secret.is_file() or link.exists() or link.is_symlink():
-        return False
-    link.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    link.symlink_to(secret)
-    return str(link)
-
-
 # ── Plugin cache: one version per flint plugin ────────────────────────────────
 # Claude Code loads skills and tools from EVERY cached version, and `plugin
 # install`/`update` leave the old dir behind. For flint's own plugins only,
@@ -640,7 +604,6 @@ def uninstall(cfg, state):
         del cfg['env']
     save(settings_path(), remove(cfg))
     remove_links(state.get('links', {}))
-    link_ai_memory_token(state.get('ai_memory_link', False), remove=True)
     if state_path().exists():
         state_path().unlink()
     print('flint: removed from {}'.format(config_dir()))
@@ -659,7 +622,6 @@ def install(cfg, state):
                                          state.get('plugin_dirs', [])),
         'defaults': apply_defaults(cfg, defaults, state.get('defaults', {})),
         'links': state.get('links', {}),
-        'ai_memory_link': state.get('ai_memory_link', False),
     }
     save(settings_path(), remove(cfg))
     save(state_path(), new_state)
@@ -675,11 +637,16 @@ def install(cfg, state):
         warn('{} needs python3 >= 3.10 on PATH; below that it does nothing'
              .format(TOKENECONOMIZER))
     old_links = state.get('links', {})
-    new_state['links'] = apply_links(
+    new_state['links'], held = apply_links(
         [(config_dir() / kind / name, src) for kind, name, src in link_sources()]
         + plugin_links, old_links)
     remove_links({l: t for l, t in old_links.items() if l not in new_state['links']})
-    new_state['ai_memory_link'] = link_ai_memory_token(state.get('ai_memory_link', False))
+    # A shadowed skill silently loads the user's copy: say so last, where it is read.
+    shadowed = sorted((p for p in held if p.parent == config_dir() / 'skills' and p.is_symlink()),
+                      key=lambda p: p.name)
+    for p in held:
+        if p not in shadowed:
+            warn('{} exists and is not flint\'s; left as is'.format(p))
     if mod_dirs() + dirs != new_state['plugin_dirs']:
         new_state['plugin_dirs'] = apply_plugin_dirs(cfg, mod_dirs() + dirs,
                                                      new_state['plugin_dirs'])
@@ -690,6 +657,9 @@ def install(cfg, state):
     apply_plugins(cfg, catalog)
     dedupe_plugin_cache(catalog)
     print('flint: installed into {} -> {}'.format(config_dir(), ROOT))
+    if shadowed:
+        warn('flint skills shadowed by a link you made (flint\'s copy does not load):\n' +
+             '\n'.join('  {} -> {}'.format(p.name, os.readlink(str(p))) for p in shadowed))
 
 
 def main(argv=None):

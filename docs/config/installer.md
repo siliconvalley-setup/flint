@@ -16,7 +16,7 @@ Applies config to `$CLAUDE_CONFIG_DIR` (default `~/.claude`). Idempotent. Needs 
 | Repo | Config dir |
 |---|---|
 | `skills/<name>/`, `agents/*.md`, `rules/*.md`, `output-styles/*.md` | one symlink each, to clone |
-| `external-skills.txt` | each source fetched into `.cache/` (git or `npm pack`), its `skills/*/` linked. Cached clone `origin` follows owner in list |
+| `external-skills.txt` | each source fetched into `.cache/` (git or `npm pack`), its `skills/*/` linked. Git repo with root `SKILL.md` → one skill `skills/<repo>`. Local skill of same name wins, run warns. Cached clone `origin` follows owner in list |
 | `external-plugins.txt` | each repo fetched into `.cache/plugins/<repo>/`, loaded in place. `global` → `env.CLAUDE_CODE_PLUGIN_DIRS` (`<name>@inline`). Project path → link `<project>/.claude/skills/<repo>` (`<name>@skills-dir`, needs workspace trust). No manifest or no project dir → warn, skip. Project and its `.gitignore` never touched |
 | `settings.json` | **forced** keys; dict merges per sub-key, other sub-keys stay |
 | `settings.defaults.json` | set only where absent (user `/model`, statusline win); `enabledPlugins` per entry |
@@ -28,7 +28,6 @@ Plus:
 - `claude plugin install` for each enabled plugin missing. Warning names missing machine binary (`typescript-language-server`, `pyright`, `ai-memory`).
 - ai-memory plugin updated only while older than `ai-memory` binary: plugin must not run ahead of its server client. No blanket update.
 - One cached version per flint plugin; dedupe touches flint plugins with install record only.
-- Link `<ai-memory data dir>/auth-token` → `~/.config/ai-memory-auth-token` when secret file exists. Data dir: `AI_MEMORY_DATA_DIR`, else macOS `~/Library/Application Support/ai-memory`, Linux `${XDG_DATA_HOME:-~/.local/share}/ai-memory`.
 
 ## Ownership
 
@@ -36,7 +35,8 @@ Plus:
 - Next run removes what flint stopped shipping. User files, keys, hooks (e.g. herdr) and links never touched.
 - Old style hook (removed, ADR [0011](../adr/0011-remove-style-hook-and-windows.md)): install and `--uninstall` strip every `hooks` entry whose command contains `flint-style.sh`, any clone path; an event left empty goes. flint registers no hook.
 - Default = flint's only while it holds flint's value. User edit → user's. Never overwrite.
-- User file where flint wants link stays; run warns.
+- User file where flint wants link stays; run warns. User link at a flint skill path (e.g. → `~/.agents/skills/`) shadows flint's skill: run ends with one block, each skill and its link target.
+- ai-memory `auth-token`: not flint's (ai-memory 3.7.x manages it). Old state key `ai_memory_link` ignored, dropped on next install; its link untouched.
 - Write order: settings before network/CLI steps, state right after them. Crash in fetch or `claude plugin` must not leave settings without state that names them.
 - Windows unsupported (`WINDOWS` gate, `os.name == 'nt'`): install and `--uninstall` only strip old style-hook entries, print that Windows is unsupported, write nothing else.
 
