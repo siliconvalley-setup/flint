@@ -19,7 +19,7 @@ CI: `test/test.sh` on ubuntu + shellcheck, `timeout-minutes: 10`. macOS runner r
 
 | Part | Guards |
 |---|---|
-| 10 shell syntax | `install.sh`, `env.sh` (sourced in `sh`), statusline |
+| 10 shell syntax + statusline | `install.sh`, `env.sh` (sourced in `sh`), statusline syntax; 10f statusline context segment (auto-compact window, full-window fallback, color) |
 | 11 installer suite (`test/install_test.py`) | forced keys and defaults, idempotency, prune, uninstall, links, plugins, old `flint-style.sh` entries stripped on install and `--uninstall` with foreign hooks kept, Windows path strips only, no-clobber on invalid JSON |
 | mod suites | `claude plugin validate` per `mods/*` + `claude plugin test` per mod with `hooks/hooks.json`; skipped without `claude` (CI runners: local run only) |
 | tokscan suite | `test/tokscan_test.sh`: shell-built fixture transcripts, asserts `--json` + text |
