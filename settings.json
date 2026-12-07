@@ -22,7 +22,8 @@
   "disableClaudeAiConnectors": true,
   "disableBundledSkills": true,
   "skillOverrides": {
-    "chrome-extensions": "off"
+    "chrome-extensions": "off",
+    "humanizer": "name-only"
   },
   "syncClaudeAiSkills": false,
   "syncClaudeAiPlugins": false,

@@ -16,16 +16,13 @@ import install  # noqa: E402
 
 def run_cli(config_dir, *args, root=ROOT, home=None, claude_bin=None, path=None,
             extra_env=None):
-    """install.py with a fake config dir AND a fake HOME (the installer also
-    writes under HOME: the ai-memory credential link). Offline: no fetch of the
-    external skills. No `claude` unless the test passes a stub. This machine's
-    data dir vars never leak in: a test passes them in `extra_env`."""
+    """install.py with a fake config dir AND a fake HOME, so no write can
+    reach this machine's. Offline: no fetch of the external skills. No `claude`
+    unless the test passes a stub."""
     home = str(home or Path(config_dir) / 'home')
     env = dict(os.environ, CLAUDE_CONFIG_DIR=str(config_dir), HOME=home,
                FLINT_OFFLINE='1',
                FLINT_CLAUDE_BIN=claude_bin or str(Path(config_dir) / 'no-claude'))
-    for v in ('AI_MEMORY_DATA_DIR', 'XDG_DATA_HOME'):
-        env.pop(v, None)
     env.update(extra_env or {})
     if path is not None:
         env['PATH'] = str(path)
@@ -82,6 +79,8 @@ def test_install_forces_policy_and_keeps_user_choices():
         assert cfg['syncClaudeAiSkills'] is False
         assert not {'agents-md@builtin', 'cc-plugin-agents-md@builtin'} & set(cfg['enabledPlugins'])
         assert cfg['enabledPlugins']['cc-plugin-plugin-authoring@builtin'] is False
+        # Plugin skills ignore skillOverrides: humanizer is an external skill for this.
+        assert cfg['skillOverrides'] == {'chrome-extensions': 'off', 'humanizer': 'name-only'}
         assert cfg['model'] == 'sonnet'                          # default, user wins
         assert cfg['fallbackModel'] == ['sonnet']                # default, absent before
         assert cfg['outputStyle'] == 'ACF'
@@ -384,6 +383,25 @@ def test_fetched_external_skills_are_linked_and_pruned_with_the_cache():
         assert not (cfg_dir / 'skills' / 'gapi').is_symlink()
 
 
+def test_a_git_source_with_a_root_skill_is_linked_by_its_repo_name():
+    with tempfile.TemporaryDirectory() as d:
+        clone = make_clone(d)
+        cache = clone / '.cache' / 'git'
+        root_skill = cache / 'humanizer'
+        nested = cache / 'google-apis-cli' / 'skills' / 'gapi'
+        local_twin = cache / 'tdd'                      # a flint skill has that name
+        for s in (root_skill, nested, local_twin):
+            s.mkdir(parents=True)
+            (s / 'SKILL.md').write_text('---\nname: x\n---\n')
+        cfg_dir = Path(d) / 'cfg'
+        r = run_cli(cfg_dir, root=clone)
+        assert r.returncode == 0, r.stderr
+        assert (cfg_dir / 'skills' / 'humanizer').resolve() == root_skill.resolve()
+        assert (cfg_dir / 'skills' / 'gapi').resolve() == nested.resolve()
+        assert (cfg_dir / 'skills' / 'tdd').resolve() == (clone / 'skills' / 'tdd').resolve()
+        assert 'external skill tdd shadowed by the local one' in r.stderr
+
+
 def test_a_cached_clone_follows_a_repo_moved_to_another_owner():
     with tempfile.TemporaryDirectory() as d:
         dst = Path(d) / 'cli'
@@ -402,14 +420,15 @@ def test_a_cached_clone_follows_a_repo_moved_to_another_owner():
         assert calls[1] == '-C {} pull --ff-only -q'.format(dst)
 
 
-def test_external_skills_list_names_the_five_sources():
+def test_external_skills_list_names_the_six_sources():
     lines = [l.split() for l in (ROOT / 'external-skills.txt').read_text().splitlines()
              if l.strip() and not l.startswith('#')]
     assert lines == [['git', 'siliconvalley-setup/bing-webmaster-cli'],
                      ['git', 'siliconvalley-setup/google-apis-cli'],
                      ['git', 'siliconvalley-setup/dataforseo-cli'],
                      ['npm', '@reallroboto/qb'],
-                     ['git', 'GoogleChrome/modern-web-guidance']]
+                     ['git', 'GoogleChrome/modern-web-guidance'],
+                     ['git', 'blader/humanizer']]
 
 
 def plugin_clone(d, lines, plugins=('o/repo',)):
@@ -517,128 +536,59 @@ def test_a_plugin_fetched_on_the_first_run_loads_on_that_run():
         assert state['plugin_dirs'] == dirs
 
 
+def test_an_upgrade_moves_humanizer_to_a_skill_and_drops_marketingskills():
+    """The live machine: humanizer was a global plugin, marketingskills a
+    project plugin in aviato (stand-in project here). One run of this repo's
+    lists unloads both and links humanizer as a skill."""
+    with tempfile.TemporaryDirectory() as d:
+        aviato = Path(d) / 'aviato'
+        aviato.mkdir()
+        clone = plugin_clone(d, ['git coreyhaines31/marketingskills {}'.format(aviato),
+                                 'git blader/humanizer global'],
+                             plugins=('coreyhaines31/marketingskills', 'blader/humanizer'))
+        cfg_dir = Path(d) / 'cfg'
+        assert run_cli(cfg_dir, root=clone).returncode == 0
+        link = aviato / '.claude' / 'skills' / 'marketingskills'
+        assert link.is_symlink()
+        assert 'plugins/humanizer' in read_settings(cfg_dir)['env']['CLAUDE_CODE_PLUGIN_DIRS']
+
+        for f in ('external-plugins.txt', 'external-skills.txt'):
+            shutil.copy(str(ROOT / f), str(clone / f))
+        skill = clone / '.cache' / 'git' / 'humanizer'   # what the fetch of the new line brings
+        skill.mkdir(parents=True)
+        (skill / 'SKILL.md').write_text('---\nname: humanizer\n---\n')
+        assert run_cli(cfg_dir, root=clone).returncode == 0
+        assert not link.is_symlink() and (aviato / '.claude' / 'skills').is_dir()
+        assert 'humanizer' not in read_settings(cfg_dir)['env']['CLAUDE_CODE_PLUGIN_DIRS']
+        assert (cfg_dir / 'skills' / 'humanizer').resolve() == skill.resolve()
+        assert str(link) not in json.loads((cfg_dir / '.flint-state.json').read_text())['links']
+
+
 def test_external_plugins_list_shipped_lines():
     lines = [l.split() for l in (ROOT / 'external-plugins.txt').read_text().splitlines()
              if l.strip() and not l.startswith('#')]
-    assert lines == [['git', 'microsoft/TokenEconomizer:plugin', 'global'],
-                     ['git', 'coreyhaines31/marketingskills', '/Users/Shared/hooli/aviato'],
-                     ['git', 'blader/humanizer', 'global']]
+    assert lines == [['git', 'microsoft/TokenEconomizer:plugin', 'global']]
 
 
-def _token_link(home):
-    """Where `ai-memory hook` reads its bearer: <data dir>/auth-token, data dir
-    = Rust dirs::data_local_dir() + /ai-memory (XDG_DATA_HOME unset)."""
-    if sys.platform == 'darwin':
-        return home / 'Library' / 'Application Support' / 'ai-memory' / 'auth-token'
-    return home / '.local' / 'share' / 'ai-memory' / 'auth-token'
-
-
-def test_ai_memory_token_link_follows_the_machine_secret():
-    with tempfile.TemporaryDirectory() as d:
-        home = Path(d) / 'home'
-        link = _token_link(home)
-        run_cli(d, home=home)
-        assert not link.is_symlink()                    # no secret, no link
-        secret = home / '.config' / 'ai-memory-auth-token'
-        secret.parent.mkdir(parents=True)
-        secret.write_text('tok\n')
-        run_cli(d, home=home)
-        assert link.is_symlink() and link.resolve() == secret.resolve()
-        run_cli(d, home=home)                           # second run: same link
-        assert link.is_symlink() and link.resolve() == secret.resolve()
-        run_cli(d, '--uninstall', home=home)
-        assert not link.is_symlink() and secret.read_text() == 'tok\n'
-
-
-def _secret(home):
-    secret = home / '.config' / 'ai-memory-auth-token'
-    secret.parent.mkdir(parents=True, exist_ok=True)
-    secret.write_text('tok')
-    return secret
-
-
-def test_ai_memory_data_dir_env_moves_the_token_link():
-    with tempfile.TemporaryDirectory() as d:
-        home = Path(d) / 'home'
-        secret = _secret(home)
-        data = Path(d) / 'aim-data'
-        run_cli(d, home=home, extra_env={'AI_MEMORY_DATA_DIR': str(data)})
-        link = data / 'auth-token'
-        assert link.is_symlink() and link.resolve() == secret.resolve()
-        assert not _token_link(home).is_symlink()
-
-
-def test_xdg_data_home_moves_the_token_link_off_macos_only():
-    with tempfile.TemporaryDirectory() as d:
-        home = Path(d) / 'home'
-        secret = _secret(home)
-        xdg = Path(d) / 'xdg'
-        run_cli(d, home=home, extra_env={'XDG_DATA_HOME': str(xdg)})
-        link = _token_link(home) if sys.platform == 'darwin' else xdg / 'ai-memory' / 'auth-token'
-        assert link.is_symlink() and link.resolve() == secret.resolve()
-
-
-def _legacy_state(d, home, old_content=None):
-    """State before the data dir rule: `true` = flint's link at the old fixed path."""
-    old = home / '.local' / 'share' / 'ai-memory' / 'auth-token'
-    old.parent.mkdir(parents=True)
-    if old_content is None:
-        old.symlink_to(home / '.config' / 'ai-memory-auth-token')
-    else:
-        old.write_text(old_content)
-    (Path(d) / '.flint-state.json').write_text(json.dumps({'ai_memory_link': True}))
-    return old
-
-
-def test_flints_old_token_link_moves_to_the_data_dir():
-    with tempfile.TemporaryDirectory() as d:
-        home = Path(d) / 'home'
-        secret = _secret(home)
-        old = _legacy_state(d, home)
-        data = Path(d) / 'aim-data'
-        run_cli(d, home=home, extra_env={'AI_MEMORY_DATA_DIR': str(data)})
-        link = data / 'auth-token'
-        assert not old.is_symlink()
-        assert link.is_symlink() and link.resolve() == secret.resolve()
-        run_cli(d, '--uninstall', home=home)            # no env: the recorded link goes
-        assert not link.is_symlink() and secret.read_text() == 'tok'
-
-
-def test_flints_old_token_link_moves_to_the_platform_default():
-    with tempfile.TemporaryDirectory() as d:
-        home = Path(d) / 'home'
-        secret = _secret(home)
-        old = _legacy_state(d, home)
-        run_cli(d, home=home)
-        link = _token_link(home)                        # Linux: same path as old
-        assert link.is_symlink() and link.resolve() == secret.resolve()
-        assert old.is_symlink() == (old == link)
-        run_cli(d, '--uninstall', home=home)
-        assert not link.is_symlink() and not old.is_symlink()
-
-
-def test_a_user_file_at_the_old_token_path_is_kept():
-    with tempfile.TemporaryDirectory() as d:
-        home = Path(d) / 'home'
-        _secret(home)
-        old = _legacy_state(d, home, old_content='my own token')
-        data = Path(d) / 'aim-data'
-        run_cli(d, home=home, extra_env={'AI_MEMORY_DATA_DIR': str(data)})
-        assert old.read_text() == 'my own token'
-        run_cli(d, '--uninstall', home=home)
-        assert old.read_text() == 'my own token'
-
-
-def test_ai_memory_token_file_of_the_user_is_kept():
-    with tempfile.TemporaryDirectory() as d:
-        home = Path(d) / 'home'
-        (home / '.config').mkdir(parents=True)
-        (home / '.config' / 'ai-memory-auth-token').write_text('tok')
-        link = _token_link(home)
-        link.parent.mkdir(parents=True)
-        link.write_text('my own token')
-        run_cli(d, home=home)
-        assert not link.is_symlink() and link.read_text() == 'my own token'
+def test_an_old_token_link_state_is_ignored():
+    """ai-memory 3.7.x manages its own auth-token; flint stopped linking it
+    (epic #208 item 44). An old state value neither fails nor touches the link."""
+    for shape in ('path', True, False):           # the values older runs wrote
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d) / 'home'
+            secret = home / '.config' / 'ai-memory-auth-token'
+            secret.parent.mkdir(parents=True)
+            secret.write_text('tok')
+            link = home / '.local' / 'share' / 'ai-memory' / 'auth-token'  # where True put it
+            link.parent.mkdir(parents=True)
+            link.symlink_to(secret)
+            old = str(link) if shape == 'path' else shape
+            (Path(d) / '.flint-state.json').write_text(json.dumps({'ai_memory_link': old}))
+            r = run_cli(d, home=home)
+            assert r.returncode == 0, (old, r.stderr)
+            assert 'ai_memory_link' not in json.loads((Path(d) / '.flint-state.json').read_text())
+            assert run_cli(d, '--uninstall', home=home).returncode == 0, old
+            assert link.is_symlink() and secret.read_text() == 'tok', old
 
 
 def _cache(d, mkt, name, versions):
@@ -682,18 +632,28 @@ def test_a_link_the_user_repointed_survives_uninstall():
         assert os.readlink(str(link)) == str(mine)
 
 
-def test_a_preexisting_ai_memory_link_is_not_flints_to_remove():
+def test_skills_shadowed_by_the_users_links_end_the_run_in_one_block():
     with tempfile.TemporaryDirectory() as d:
-        home = Path(d) / 'home'
-        secret = home / '.config' / 'ai-memory-auth-token'
-        secret.parent.mkdir(parents=True)
-        secret.write_text('tok')
-        link = _token_link(home)
-        link.parent.mkdir(parents=True)
-        link.symlink_to(secret)
-        run_cli(d, home=home)
-        run_cli(d, '--uninstall', home=home)
-        assert link.is_symlink()
+        agents = Path(d) / 'home' / '.agents' / 'skills'
+        for name in ('tdd', 'handoff'):
+            (agents / name).mkdir(parents=True)
+            (Path(d) / 'skills').mkdir(exist_ok=True)
+            (Path(d) / 'skills' / name).symlink_to(agents / name)
+        rule = Path(d) / 'rules' / 'rules.md'           # not a skill: inline warning
+        rule.parent.mkdir()
+        rule.symlink_to(Path(d) / 'mine.md')
+        r = run_cli(d)
+        assert r.returncode == 0, r.stderr
+        tail = r.stderr.splitlines()[-3:]
+        assert tail == ['flint: WARN: flint skills shadowed by a link you made (flint\'s copy does not load):',
+                        '  handoff -> {}'.format(agents / 'handoff'),
+                        '  tdd -> {}'.format(agents / 'tdd')], r.stderr
+        assert r.stderr.count('shadowed by a link') == 1
+        assert '{} exists'.format(rule) in r.stderr
+        assert '{} exists'.format(Path(d) / 'skills' / 'tdd') not in r.stderr
+        assert os.readlink(str(Path(d) / 'skills' / 'tdd')) == str(agents / 'tdd')
+    with tempfile.TemporaryDirectory() as d:                  # nothing held, no block
+        assert 'shadowed by a link' not in run_cli(d).stderr
 
 
 def test_a_marketplace_with_a_string_source_does_not_crash():

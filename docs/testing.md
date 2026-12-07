@@ -20,7 +20,7 @@ CI: `test/test.sh` on ubuntu + shellcheck, `timeout-minutes: 10`. macOS runner r
 | Part | Guards |
 |---|---|
 | 10 shell syntax + statusline | `install.sh`, `env.sh` (sourced in `sh`), statusline syntax; 10f statusline context segment (auto-compact window, full-window fallback, color) |
-| 11 installer suite (`test/install_test.py`) | forced keys and defaults, idempotency, prune, uninstall, links, plugins, old `flint-style.sh` entries stripped on install and `--uninstall` with foreign hooks kept, Windows path strips only, no-clobber on invalid JSON |
+| 11 installer suite (`test/install_test.py`) | forced keys and defaults, idempotency, prune, uninstall, links (root-level external skill, shadowed-skill report), plugins, old `flint-style.sh` entries stripped on install and `--uninstall` with foreign hooks kept, Windows path strips only, no-clobber on invalid JSON |
 | mod suites | `claude plugin validate` per `mods/*` + `claude plugin test` per mod with `hooks/hooks.json`; skipped without `claude` (CI runners: local run only) |
 | tokscan suite | `test/tokscan_test.sh`: shell-built fixture transcripts, asserts `--json` + text |
 | 18 web-research guard | `skills/web-search/guard.sh` verdicts per command class (validator command allowed, + separator denied), fail-closed paths, stdin held open |
@@ -30,7 +30,7 @@ CI: `test/test.sh` on ubuntu + shellcheck, `timeout-minutes: 10`. macOS runner r
 
 ## Installer tests
 
-- Fake `HOME` and `CLAUDE_CONFIG_DIR`, set `FLINT_OFFLINE` + `FLINT_CLAUDE_BIN`. Installer writes under HOME (ai-memory link), fetches into `.cache/`, calls `claude`: test without fakes touches real machine.
+- Fake `HOME` and `CLAUDE_CONFIG_DIR`, set `FLINT_OFFLINE` + `FLINT_CLAUDE_BIN`. Installer writes the config dir, fetches into `.cache/`, links into project dirs, calls `claude`: test without fakes touches real machine. Project plugin test = project under the tmp dir, never a real path.
 - Test that checks machine binary also sets `PATH`, else this machine's tools decide result.
 - Keep real default-branch test (no `CLAUDE_CONFIG_DIR`, fake `HOME`).
 

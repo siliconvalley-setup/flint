@@ -23,7 +23,7 @@ Each rule is hers. Apply all of them on every turn.
 8. **Calm cadence.** One decision per message, with evidence and your pick. She answers when ready. Never re-ask a settled point ("nao pergunte novamente"). Quality over speed ("não se apresse. pense.").
 9. **Her voice.** Singular "I" for what she checked, measured or recommends. Vary the lead-ins ("in my experience", "in some cases I've handled", "when I tested it"); the precision of a test (sample file, trial account, dates) lives in its footnote.
 10. **Passive own path.** Where it fits, one quiet line that she has a path the reader lacks (her own app or service). No sales pressure (BR4).
-11. **Wording pass, sentence by sentence.** Judge each sentence on its own against skill `humanizer:humanizer` and the ledger; one Edit per change, never a batch or a replace-all ("nunca aplique nada em lote. sempre individualmente"). Report each change as before, after and rule. A change that drops a claim is a rule 3 decision.
+11. **Wording pass, sentence by sentence.** Judge each sentence on its own against skill `humanizer` and the ledger; one Edit per change, never a batch or a replace-all ("nunca aplique nada em lote. sempre individualmente"). Report each change as before, after and rule. A change that drops a claim is a rule 3 decision.
 
 ## Steps
 
