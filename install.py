@@ -667,7 +667,7 @@ def install(cfg, state):
 
 
 def usage():
-    return 'usage:\n' + '\n'.join(l for l in __doc__.splitlines() if l.startswith('    '))
+    return 'usage:\n' + '\n'.join(line for line in __doc__.splitlines() if line.startswith('    '))
 
 
 def main(argv=None):
