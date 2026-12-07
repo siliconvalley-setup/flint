@@ -11,7 +11,7 @@
 #
 # Format: one line, " │ " between segments, short dim labels, colored values, no
 # emoji. Detail shows only when actionable (cold → rewrite cost; hit when cacheable).
-#   Opus 5.5 (1M context) · high │ vmCODE @ M5AIR │ context 100k/1000k (10%) │ session 42% ↺2h10m │ week 30% ↺Fri 08:49 │ cache hot 30m · hit 95%
+#   Opus 5.5 (1M context) · high │ vmCODE @ M5AIR │ context 100k/400k (25%) │ session 42% ↺2h10m │ week 30% ↺Fri 08:49 │ cache hot 30m · hit 95%
 
 ESC=$'\e'
 C_RST="${ESC}[0m"
@@ -53,7 +53,12 @@ pcw = "1" if pcw is True else ("0" if pcw is False else "-")
 # current_usage: last API request only; null before the 1st response.
 cu = cw.get("current_usage")
 cu = cu if isinstance(cu, dict) else {}
-print(raw(cw.get("total_input_tokens") or 0), raw(cw.get("context_window_size") or 0),
+# used_percentage counts against the auto-compact window (CLI 2.1.336+), so the
+# window = used x 100 / pct, half-up to 1k (pct is a rounded int); absent or 0 -> full window.
+used, cpct, cmax = cw.get("total_input_tokens") or 0, cw.get("used_percentage"), cw.get("context_window_size") or 0
+if numeric(used) and numeric(cpct) and cpct > 0:
+    cmax = int(used * 100 / cpct / 1000 + 0.5) * 1000
+print(raw(used), raw(cmax),
       num(cw.get("used_percentage")), num(fh.get("used_percentage")), raw(fh.get("resets_at")),
       num(sd.get("used_percentage")), raw(sd.get("resets_at")), w7l, eff,
       pcw, raw(pc.get("expires_at")), raw(pc.get("recache_tokens_if_cold")),
@@ -102,7 +107,8 @@ if [ "$WORKDIR" != "-" ] && [ -n "$HOST" ]; then addseg "${WORKDIR} ${C_DIM}@ ${
 elif [ "$WORKDIR" != "-" ]; then addseg "$WORKDIR"
 elif [ -n "$HOST" ]; then addseg "${C_DIM}${HOST}${C_RST}"; fi
 
-# --- Context: used/max (pct). Color by absolute tokens used, not pct — the same
+# --- Context: used/auto-compact window (pct); full window when pct is absent or 0.
+# Color by absolute tokens used, not pct — the same
 # on a 200k or 1M window, on the handoff mod meter scale: blue ≤250k, yellow ≤275k,
 # orange ≤300k, red >300k. ---
 ctx_color() {

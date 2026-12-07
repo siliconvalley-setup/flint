@@ -23,6 +23,20 @@ bash -n install.sh && sh -n install.sh; ck $? "10c installer wrapper syntax"
 sh -n env.sh && sh -c '. ./env.sh' ; ck $? "10d env.sh sources in sh"
 bash -n statusline/statusline-usage.sh; ck $? "10e statusline syntax"
 
+# 10f: statusline context segment. used_percentage counts against the auto-compact
+# window (CLI 2.1.336+): window = used x 100 / pct; absent or 0 -> full window.
+# Color stays on absolute tokens (200k = blue 81 at 50%).
+E="$(printf '\033')"
+sl() { printf '%s' "$1" | bash statusline/statusline-usage.sh; }
+sl '{"context_window":{"total_input_tokens":200000,"context_window_size":1000000,"used_percentage":50}}' > "$FX/sl.out"
+grep -qF "context${E}[0m ${E}[38;5;81m200k/400k (50%)" "$FX/sl.out"; ck $? "10f statusline context vs auto-compact window"
+sl '{"context_window":{"total_input_tokens":200000,"context_window_size":1000000}}' > "$FX/sl.out"
+grep -qF "context${E}[0m ${E}[38;5;81m200k/1000k${E}[0m" "$FX/sl.out"; ck $? "10f statusline no used_percentage -> full window"
+sl '{"context_window":{"total_input_tokens":200000,"context_window_size":1000000,"used_percentage":0}}' > "$FX/sl.out"
+grep -qF "200k/1000k (0%)" "$FX/sl.out"; ck $? "10f statusline used_percentage 0 -> full window"
+sl '{"context_window":{"total_input_tokens":199999,"context_window_size":1000000,"used_percentage":50}}' > "$FX/sl.out"
+grep -qF "199k/400k (50%)" "$FX/sl.out"; ck $? "10f statusline derived window rounds to 1k"
+
 # 11: installer seam tests
 "$PY" test/install_test.py | grep -q '^PASS$'; ck $? "11 installer suite"
 
