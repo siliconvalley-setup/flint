@@ -1,7 +1,6 @@
 #!/bin/sh
 # skill-drift suite: tools/skill-drift.py check|sync against a local upstream
-# repo built here. Runs from inside the fixture with RELATIVE paths (native
-# Windows python cannot open Git Bash POSIX paths, docs/testing.md).
+# repo built here. Runs from inside the fixture with RELATIVE paths.
 # Usage: sh test/skill_drift_test.sh   (prints ok/FAIL lines, exits 1 on any FAIL)
 set -u
 cd "$(dirname "$0")/.." || exit 1

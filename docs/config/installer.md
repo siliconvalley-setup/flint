@@ -9,7 +9,7 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:26:14Z }
 
 # Installer (`install.py` via `install.sh`)
 
-Applies config + [style hook](../style-core/hook.md) to `$CLAUDE_CONFIG_DIR` (default `~/.claude`). Idempotent. Needs Python 3 + git on PATH; npm (`@reallroboto/qb` skill) and `claude` (plugins) optional: run warns, re-run completes. Clone must stay: everything points at it. `"${FLINT}"` in settings string = clone path.
+Applies config to `$CLAUDE_CONFIG_DIR` (default `~/.claude`). Idempotent. Needs Python 3 + git on PATH; npm (`@reallroboto/qb` skill) and `claude` (plugins) optional: run warns, re-run completes. Clone must stay: everything points at it. `"${FLINT}"` in settings string = clone path.
 
 ## What lands where
 
@@ -23,7 +23,6 @@ Applies config + [style hook](../style-core/hook.md) to `$CLAUDE_CONFIG_DIR` (de
 | `env.sh` | every `export` copied into `settings.json` `env` |
 | `mods/<name>/` | appended to `env.CLAUDE_CODE_PLUGIN_DIRS` |
 | `statusline/` | default `statusLine` command |
-| `hooks/flint-style.sh` | 3 style hooks |
 
 Plus:
 - `claude plugin install` for each enabled plugin missing. Warning names missing machine binary (`typescript-language-server`, `pyright`, `ai-memory`).
@@ -35,10 +34,11 @@ Plus:
 
 - `<config dir>/.flint-state.json` = only source of ownership: forced keys/sub-keys, defaults flint set (with value), env, plugin dirs, links (project plugin links too). Prune and `--uninstall` touch nothing outside it. Never prune by guess.
 - Next run removes what flint stopped shipping. User files, keys, hooks (e.g. herdr) and links never touched.
+- Old style hook (removed, ADR [0011](../adr/0011-remove-style-hook-and-windows.md)): install and `--uninstall` strip every `hooks` entry whose command contains `flint-style.sh`, any clone path; an event left empty goes. flint registers no hook.
 - Default = flint's only while it holds flint's value. User edit → user's. Never overwrite.
 - User file where flint wants link stays; run warns.
 - Write order: settings before network/CLI steps, state right after them. Crash in fetch or `claude plugin` must not leave settings without state that names them.
-- Windows = style core only (`FULL_CONFIG` gate): `ln -s` and Python symlinks need developer mode.
+- Windows unsupported (`WINDOWS` gate, `os.name == 'nt'`): install and `--uninstall` only strip old style-hook entries, print that Windows is unsupported, write nothing else.
 
 ## Edit loop
 

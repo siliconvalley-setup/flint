@@ -1,8 +1,7 @@
 #!/bin/sh
 # web-research validator suite: one seam, the CLI (skills/web-search/validate.py
 # stamp|check). Fixtures built by shell; the validator runs from inside the
-# fixture dir with RELATIVE paths (native Windows python cannot open Git Bash
-# POSIX paths, docs/testing.md). Cases = flint#151 Testing Decisions, each one
+# fixture dir with RELATIVE paths. Cases = flint#151 Testing Decisions, each one
 # a failure already seen or a core path.
 # Usage: sh test/validate_test.sh   (prints ok/FAIL lines, exits 1 on any FAIL)
 #

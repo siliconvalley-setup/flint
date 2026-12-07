@@ -2,28 +2,17 @@
 
 Glossary only. No implementation details.
 
-- **ruleset** — the product: the plain-text style policy (`flint.md`). Its
-  wording is load-bearing.
-- **hook** — the delivery: the single POSIX-sh script that injects the
-  ruleset into a session.
 - **surface** — a place Claude runs. flint serves one: Claude Code (the CLI
   and the Desktop Code tab). Chat and Cowork are out of scope
   (ADR [0010](docs/adr/0010-claude-code-only.md)).
-- **style core** — the ruleset plus the hook that delivers it to every
-  session.
-- **loud marker** — the in-session `FLINT HOOK ERROR` text emitted on any
-  delivery failure; the opposite of a silent stale fallback.
-- **anchor** — the block injected per turn (`flint-submit.md`, an exact copy of
-  the ruleset); reinforcement.
 - **canonical home** — this repo. Edits happen here only; a consumer never
   edits a vendored copy in place.
-- **consumer** — a repo/system that uses flint: either vendors the ruleset +
-  hook at a pinned ref (none today; vmCODE until 2026-08-30), or clones flint and
-  runs the installer (silicon-valley, on its agent account).
-- **config** — everything besides the style core: skills, agents, rules,
-  output styles, settings policy, plugins, mods, statusline, env.
-- **installer** — `install.py` (via `install.sh`): applies the config and the
-  style hooks to a Claude config dir.
+- **consumer** — a repo/system that uses flint: clones flint and runs the
+  installer (silicon-valley, on its agent account).
+- **config** — what flint ships: skills, agents, rules, output styles,
+  settings policy, plugins, mods, statusline, env.
+- **installer** — `install.py` (via `install.sh`): applies the config to a
+  Claude config dir.
 - **forced key** — a `settings.json` key flint owns; rewritten every run.
 - **default** — a `settings.defaults.json` key set only where absent; the
   user's value wins.
@@ -37,8 +26,7 @@ Glossary only. No implementation details.
   (`external-plugins.txt`) into `.cache/plugins/`, loaded in place globally
   or in one project.
 - **vendored skill** — a skill copied from another repo into `skills/<name>/`,
-  edited here, tracked in `vendored-skills.txt` (base commit, `sync` or `fork`);
-  not the consumer's vendored copy of the ruleset.
+  edited here, tracked in `vendored-skills.txt` (base commit, `sync` or `fork`).
 - **handoff** — a document that lets a new session continue a work line with
   no access to the old session. One per work line; open until the owner
   closes it.

@@ -10,34 +10,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# Both hook sources open with this line (test.sh 12b).
-FLINT_HEAD = (ROOT / 'flint.md').read_text(encoding='utf-8').splitlines()[0]
 sys.path.insert(0, str(ROOT))
 import install  # noqa: E402
-
-
-def _find_bash():
-    # Resolve the bash the platform contract names (ADR 0002: Git Bash), not
-    # whatever PATH finds first. On Windows runners bare `bash` resolves to the
-    # System32 WSL stub, which with no distro fails this probe; Git Bash passes.
-    candidates = [shutil.which('bash')]
-    for v in ('ProgramFiles', 'ProgramFiles(x86)'):
-        if os.environ.get(v):
-            candidates.append(os.path.join(os.environ[v], 'Git', 'bin', 'bash.exe'))
-    for c in candidates:
-        if not c:
-            continue
-        try:
-            r = subprocess.run([c, '-c', 'echo flint-probe'],
-                               capture_output=True, text=True, timeout=15)
-        except (OSError, subprocess.TimeoutExpired):
-            continue
-        if r.stdout.strip() == 'flint-probe':
-            return c
-    return None
-
-
-POSIX = os.name != 'nt'   # the full config installs on macOS/Linux only
 
 
 def run_cli(config_dir, *args, root=ROOT, home=None, claude_bin=None, path=None,
@@ -48,7 +22,7 @@ def run_cli(config_dir, *args, root=ROOT, home=None, claude_bin=None, path=None,
     data dir vars never leak in: a test passes them in `extra_env`."""
     home = str(home or Path(config_dir) / 'home')
     env = dict(os.environ, CLAUDE_CONFIG_DIR=str(config_dir), HOME=home,
-               USERPROFILE=home, FLINT_OFFLINE='1',
+               FLINT_OFFLINE='1',
                FLINT_CLAUDE_BIN=claude_bin or str(Path(config_dir) / 'no-claude'))
     for v in ('AI_MEMORY_DATA_DIR', 'XDG_DATA_HOME'):
         env.pop(v, None)
@@ -79,16 +53,7 @@ def snapshot(config_dir):
     return out
 
 
-def skip_unless_posix():
-    if not POSIX:
-        print('     (skipped: full config installs on macOS/Linux only)')
-        return True
-    return False
-
-
 def test_install_forces_policy_and_keeps_user_choices():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / 'settings.json').write_text(json.dumps({
             'model': 'sonnet',                                   # a user /model pick
@@ -132,8 +97,6 @@ USER_SETTINGS = {
 
 
 def test_second_install_changes_no_byte():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / 'settings.json').write_text(json.dumps(USER_SETTINGS))
         assert run_cli(d).returncode == 0
@@ -143,8 +106,6 @@ def test_second_install_changes_no_byte():
 
 
 def test_uninstall_leaves_only_what_was_there_before():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / 'settings.json').write_text(json.dumps(USER_SETTINGS))
         run_cli(d)
@@ -155,8 +116,6 @@ def test_uninstall_leaves_only_what_was_there_before():
 
 
 def test_what_flint_stops_shipping_leaves_the_config_dir():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         clone = make_clone(d)
         cfg_dir = Path(d) / 'cfg'
@@ -186,8 +145,6 @@ def test_what_flint_stops_shipping_leaves_the_config_dir():
 
 
 def test_a_users_own_file_is_never_replaced_by_a_link():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         mine = Path(d) / 'rules' / 'rules.md'
         mine.parent.mkdir(parents=True)
@@ -201,8 +158,6 @@ def test_a_users_own_file_is_never_replaced_by_a_link():
 
 
 def test_env_sh_reaches_settings_env_and_a_plain_shell():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / 'settings.json').write_text(json.dumps(
             {'env': {'MY_VAR': '1', 'CLAUDE_CODE_PLUGIN_DIRS': '/mine/mod'}}))
@@ -231,8 +186,6 @@ def test_env_sh_reaches_settings_env_and_a_plain_shell():
 
 
 def test_a_key_dropped_from_env_sh_leaves_settings_env():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         clone = make_clone(d)
         cfg_dir = Path(d) / 'cfg'
@@ -246,8 +199,6 @@ def test_a_key_dropped_from_env_sh_leaves_settings_env():
 
 
 def test_tokeneconomizer_setup_reaches_the_claude_env():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         run_cli(d)
         env = read_settings(d)['env']
@@ -277,8 +228,6 @@ CATALOG = ['typescript-lsp@claude-plugins-official', 'pyright-lsp@claude-plugins
 
 
 def test_install_adds_the_marketplace_and_installs_the_catalog():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         stub, log = fake_claude(d)
         assert run_cli(d, claude_bin=stub).returncode == 0
@@ -300,8 +249,6 @@ def fake_bin(parent, name, output):
 
 
 def test_installed_plugins_are_left_alone():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         stub, log = fake_claude(d, installed=CATALOG, version='3.2.4')
         r = run_cli(d, claude_bin=stub, path=fake_bin(d, 'ai-memory', 'ai-memory 3.2.4'))
@@ -311,8 +258,6 @@ def test_installed_plugins_are_left_alone():
 
 
 def test_ai_memory_plugin_follows_a_newer_binary():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         stub, log = fake_claude(d, installed=CATALOG, version='3.2.4')
         run_cli(d, claude_bin=stub, path=fake_bin(d, 'ai-memory', 'ai-memory 3.3.0'))
@@ -322,8 +267,6 @@ def test_ai_memory_plugin_follows_a_newer_binary():
 
 
 def test_a_missing_plugin_binary_is_named():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         r = run_cli(d, path=fake_bin(d, 'pyright', ''))
         assert 'typescript-language-server' in r.stderr
@@ -332,8 +275,6 @@ def test_a_missing_plugin_binary_is_named():
 
 
 def test_tokeneconomizer_warns_when_python3_is_older_than_3_10():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         r = run_cli(d, path=fake_bin(d, 'python3', 'Python 3.9.6'))
         assert 'microsoft/TokenEconomizer needs python3 >= 3.10' in r.stderr
@@ -347,8 +288,6 @@ def test_tokeneconomizer_warns_when_python3_is_older_than_3_10():
 
 
 def test_tokeneconomizer_marketplace_entries_flint_set_leave_the_config():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         clone = make_clone(d)
         cfg_dir = Path(d) / 'cfg'
@@ -371,8 +310,6 @@ def test_tokeneconomizer_marketplace_entries_flint_set_leave_the_config():
 
 
 def test_a_plugin_the_user_disabled_is_not_installed():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / 'settings.json').write_text(json.dumps(
             {'enabledPlugins': {'pyright-lsp@claude-plugins-official': False}}))
@@ -382,8 +319,6 @@ def test_a_plugin_the_user_disabled_is_not_installed():
 
 
 def test_missing_claude_warns_and_still_succeeds():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         r = run_cli(d)
         assert r.returncode == 0
@@ -391,8 +326,6 @@ def test_missing_claude_warns_and_still_succeeds():
 
 
 def test_fetched_external_skills_are_linked_and_pruned_with_the_cache():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         clone = make_clone(d)
         gapi = clone / '.cache' / 'git' / 'google-apis-cli' / 'skills' / 'gapi'
@@ -410,8 +343,6 @@ def test_fetched_external_skills_are_linked_and_pruned_with_the_cache():
 
 
 def test_a_cached_clone_follows_a_repo_moved_to_another_owner():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         dst = Path(d) / 'cli'
         (dst / '.git').mkdir(parents=True)
@@ -455,8 +386,6 @@ def plugin_clone(d, lines, plugins=('o/repo',)):
 
 
 def test_a_global_external_plugin_loads_in_place_from_the_cache():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         clone = plugin_clone(d, ['git o/repo:sub/dir global'], plugins=('o/repo:sub/dir',))
         cfg_dir = Path(d) / 'cfg'
@@ -470,8 +399,6 @@ def test_a_global_external_plugin_loads_in_place_from_the_cache():
 
 
 def test_a_project_external_plugin_is_linked_into_that_project_only():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         project = Path(d) / 'proj'
         project.mkdir()
@@ -489,8 +416,6 @@ def test_a_project_external_plugin_is_linked_into_that_project_only():
 
 
 def test_uninstall_drops_external_plugin_links_and_dirs():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         project = Path(d) / 'proj'
         project.mkdir()
@@ -504,8 +429,6 @@ def test_uninstall_drops_external_plugin_links_and_dirs():
 
 
 def test_a_user_file_at_a_project_plugin_link_survives():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         project = Path(d) / 'proj'
         mine = project / '.claude' / 'skills' / 'repo'
@@ -517,8 +440,6 @@ def test_a_user_file_at_a_project_plugin_link_survives():
 
 
 def test_an_external_plugin_without_manifest_or_target_is_skipped():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         missing = Path(d) / 'no-such-project'
         clone = plugin_clone(d, ['git o/bare global', 'git o/repo {}'.format(missing),
@@ -535,8 +456,6 @@ def test_an_external_plugin_without_manifest_or_target_is_skipped():
 
 
 def test_a_plugin_fetched_on_the_first_run_loads_on_that_run():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         clone = make_clone(d)
         (clone / 'external-plugins.txt').write_text('git o/fresh:plugin global\n')
@@ -573,8 +492,6 @@ def _token_link(home):
 
 
 def test_ai_memory_token_link_follows_the_machine_secret():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         home = Path(d) / 'home'
         link = _token_link(home)
@@ -599,8 +516,6 @@ def _secret(home):
 
 
 def test_ai_memory_data_dir_env_moves_the_token_link():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         home = Path(d) / 'home'
         secret = _secret(home)
@@ -612,8 +527,6 @@ def test_ai_memory_data_dir_env_moves_the_token_link():
 
 
 def test_xdg_data_home_moves_the_token_link_off_macos_only():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         home = Path(d) / 'home'
         secret = _secret(home)
@@ -636,8 +549,6 @@ def _legacy_state(d, home, old_content=None):
 
 
 def test_flints_old_token_link_moves_to_the_data_dir():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         home = Path(d) / 'home'
         secret = _secret(home)
@@ -652,8 +563,6 @@ def test_flints_old_token_link_moves_to_the_data_dir():
 
 
 def test_flints_old_token_link_moves_to_the_platform_default():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         home = Path(d) / 'home'
         secret = _secret(home)
@@ -667,8 +576,6 @@ def test_flints_old_token_link_moves_to_the_platform_default():
 
 
 def test_a_user_file_at_the_old_token_path_is_kept():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         home = Path(d) / 'home'
         _secret(home)
@@ -681,8 +588,6 @@ def test_a_user_file_at_the_old_token_path_is_kept():
 
 
 def test_ai_memory_token_file_of_the_user_is_kept():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         home = Path(d) / 'home'
         (home / '.config').mkdir(parents=True)
@@ -702,8 +607,6 @@ def _cache(d, mkt, name, versions):
 
 
 def test_only_the_loaded_version_of_a_flint_plugin_is_kept():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         plug = _cache(d, 'ai-memory', 'ai-memory', ('1.0.0', '1.2.0', '0397d7d88fa6'))
         (Path(d) / 'plugins' / 'installed_plugins.json').write_text(json.dumps(
@@ -713,8 +616,6 @@ def test_only_the_loaded_version_of_a_flint_plugin_is_kept():
 
 
 def test_cache_of_other_plugins_or_without_a_record_is_untouched():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         other = _cache(d, 'mkt', 'p', ('1.0.0', '1.2.0'))
         flint = _cache(d, 'ai-memory', 'ai-memory', ('1.0.0', '1.2.0'))
@@ -726,8 +627,6 @@ def test_cache_of_other_plugins_or_without_a_record_is_untouched():
 
 
 def test_a_link_the_user_repointed_survives_uninstall():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         run_cli(d)
         link = Path(d) / 'rules' / 'rules.md'
@@ -742,8 +641,6 @@ def test_a_link_the_user_repointed_survives_uninstall():
 
 
 def test_a_preexisting_ai_memory_link_is_not_flints_to_remove():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         home = Path(d) / 'home'
         secret = home / '.config' / 'ai-memory-auth-token'
@@ -758,8 +655,6 @@ def test_a_preexisting_ai_memory_link_is_not_flints_to_remove():
 
 
 def test_a_marketplace_with_a_string_source_does_not_crash():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / 'settings.json').write_text(json.dumps(
             {'extraKnownMarketplaces': {'claude-plugins-official': {'source': 'x'}}}))
@@ -778,20 +673,38 @@ def test_env_sh_sources_in_zsh():
     assert r.returncode == 0 and r.stdout == '0', r
 
 
-def test_every_style_command_carries_the_marker_and_no_foreign_one_does():
+# Old flint style-hook entries (ADR 0011): any clone path, any event.
+OLD_HOOKS = {
+    'SessionStart': [
+        {'matcher': '', 'hooks': [{'type': 'command',
+         'command': '/old/vmCODE/scripts/flint-style.sh SessionStart'}]},
+        HERDR_HOOK],
+    'SubagentStart': [
+        {'matcher': '', 'hooks': [{'type': 'command',
+         'command': '"C:/Users/me/flint/hooks/flint-style.sh" SubagentStart'}]}],
+    'UserPromptSubmit': [
+        {'matcher': '', 'hooks': [{'type': 'command', 'timeout': 10,
+         'command': '"/home/me/flint/hooks/flint-style.sh" UserPromptSubmit'}]}],
+}
+
+
+def test_install_strips_old_style_hooks_and_keeps_foreign_ones():
     with tempfile.TemporaryDirectory() as d:
-        (Path(d) / 'settings.json').write_text(json.dumps({'hooks': {'SessionStart': [HERDR_HOOK]}}))
-        run_cli(d)
-        cmds = [h['command'] for entries in read_settings(d)['hooks'].values()
-                for e in entries for h in e['hooks']]
-        assert len([c for c in cmds if install.MARKER in c]) == 3
-        assert [c for c in cmds if install.MARKER not in c] == \
-            [HERDR_HOOK['hooks'][0]['command']]
+        (Path(d) / 'settings.json').write_text(json.dumps({'hooks': OLD_HOOKS}))
+        assert run_cli(d).returncode == 0
+        # Emptied events leave; herdr stays as it was.
+        assert read_settings(d)['hooks'] == {'SessionStart': [HERDR_HOOK]}
+
+
+def test_uninstall_strips_old_style_hooks_and_keeps_foreign_ones():
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / 'settings.json').write_text(json.dumps({'hooks': OLD_HOOKS}))
+        r = run_cli(d, '--uninstall')
+        assert r.returncode == 0, r.stderr
+        assert read_settings(d)['hooks'] == {'SessionStart': [HERDR_HOOK]}
 
 
 def test_a_custom_statusline_is_left_whole():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         mine = {'type': 'command', 'command': '~/my-status.sh'}
         (Path(d) / 'settings.json').write_text(json.dumps({'statusLine': mine}))
@@ -800,8 +713,6 @@ def test_a_custom_statusline_is_left_whole():
 
 
 def test_install_links_every_skill_agent_rule_and_output_style():
-    if skip_unless_posix():
-        return
     with tempfile.TemporaryDirectory() as d:
         r = run_cli(d)
         assert r.returncode == 0, r.stderr
@@ -830,37 +741,10 @@ def flint_commands(cfg):
     return out
 
 
-def test_install_registers_3_events_with_quoted_path_and_event_argv():
+def test_install_registers_no_hook():
     with tempfile.TemporaryDirectory() as d:
         assert run_cli(d).returncode == 0
-        cfg = read_settings(d)
-        assert set(cfg['hooks']) >= set(install.EVENTS)
-        for event in install.EVENTS:
-            cmds = [c for e in cfg['hooks'][event] for c in
-                    [h['command'] for h in e['hooks']] if 'flint-style.sh' in c]
-            assert cmds == ['"{}" {}'.format(
-                str(install.HOOK).replace('\\', '/'), event)]
-            assert cfg['hooks'][event][0]['matcher'] == ''  # re-fires on compact
-
-
-def test_install_is_idempotent_across_reruns():
-    with tempfile.TemporaryDirectory() as d:
-        run_cli(d)
-        run_cli(d)
-        assert len(flint_commands(read_settings(d))) == 3
-
-
-def test_install_repoints_a_stale_clone_path():
-    with tempfile.TemporaryDirectory() as d:
-        stale = {'hooks': {'SessionStart': [
-            {'matcher': '', 'hooks': [{'type': 'command',
-             'command': '/old/vmCODE/scripts/flint-style.sh SessionStart'}]}]}}
-        p = Path(d) / 'settings.json'
-        p.write_text(json.dumps(stale))
-        run_cli(d)
-        cmds = flint_commands(read_settings(d))
-        assert len(cmds) == 3
-        assert not any('/old/vmCODE' in c for c in cmds)
+        assert 'hooks' not in read_settings(d)
 
 
 def test_foreign_hooks_survive_install_and_uninstall():
@@ -878,37 +762,45 @@ def test_foreign_hooks_survive_install_and_uninstall():
         assert flint_commands(cfg) == []
 
 
-def test_registered_command_executes_end_to_end():
-    # The seam real sessions take: settings.json command string -> bash ->
-    # hook. On Windows the command embeds a native C:\ path that Git Bash
-    # must parse inside the double quotes (caveman #157 class); asserting
-    # the string alone never exercised that translation.
-    bash = _find_bash()
-    if not bash:
-        print('     (skipped: no working bash found)')
-        return
+def run_windows(config_dir, *args):
+    """install.main() as on Windows (`install.WINDOWS`, os.name == 'nt')."""
+    code = ('import sys; sys.path.insert(0, sys.argv[1]); import install; '
+            'install.WINDOWS = True; sys.exit(install.main(sys.argv[2:]))')
+    home = str(Path(config_dir) / 'home')
+    env = dict(os.environ, CLAUDE_CONFIG_DIR=str(config_dir), HOME=home,
+               FLINT_OFFLINE='1', FLINT_CLAUDE_BIN=str(Path(config_dir) / 'no-claude'))
+    return subprocess.run([sys.executable, '-c', code, str(ROOT), *args],
+                          env=env, capture_output=True, text=True)
+
+
+def test_windows_only_strips_old_style_hooks_and_says_unsupported():
+    for args in ((), ('--uninstall',)):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'settings.json').write_text(json.dumps(
+                {'hooks': OLD_HOOKS, 'model': 'sonnet'}))
+            r = run_windows(d, *args)
+            assert r.returncode == 0, (args, r.stderr)
+            assert 'Windows is unsupported' in r.stdout + r.stderr, args
+            assert read_settings(d) == {'hooks': {'SessionStart': [HERDR_HOOK]},
+                                        'model': 'sonnet'}, args
+            assert sorted(snapshot(d)) == ['settings.json'], args
+
+
+def test_windows_writes_nothing_when_no_old_hook_is_there():
     with tempfile.TemporaryDirectory() as d:
-        assert run_cli(d).returncode == 0
-        cfg = read_settings(d)
-        for event in install.EVENTS:
-            cmds = [c for e in cfg['hooks'][event]
-                    for c in [h['command'] for h in e['hooks']]
-                    if 'flint-style.sh' in c]
-            assert len(cmds) == 1
-            r = subprocess.run([bash, '-c', cmds[0]], capture_output=True,
-                               text=True, timeout=15)
-            assert r.returncode == 0, (event, r.returncode, r.stderr, r.stdout)
-            out = json.loads(r.stdout)
-            assert out['hookSpecificOutput']['hookEventName'] == event
-            ctx = out['hookSpecificOutput']['additionalContext']
-            assert 'FLINT HOOK ERROR' not in ctx
-            assert ctx.lstrip().startswith(FLINT_HEAD)
+        mine = '{"model":"sonnet"}'
+        (Path(d) / 'settings.json').write_text(mine)
+        assert run_windows(d).returncode == 0
+        assert (Path(d) / 'settings.json').read_text() == mine
+    with tempfile.TemporaryDirectory() as d:
+        assert run_windows(d).returncode == 0
+        assert snapshot(d) == {}
 
 
 def test_uninstall_py_wrapper_removes_entries():
     with tempfile.TemporaryDirectory() as d:
-        run_cli(d)
-        env = dict(os.environ, CLAUDE_CONFIG_DIR=str(d), HOME=d, USERPROFILE=d)
+        (Path(d) / 'settings.json').write_text(json.dumps({'hooks': OLD_HOOKS}))
+        env = dict(os.environ, CLAUDE_CONFIG_DIR=str(d), HOME=d)
         r = subprocess.run([sys.executable, str(ROOT / 'uninstall.py')],
                            env=env, capture_output=True, text=True)
         assert r.returncode == 0
@@ -917,18 +809,18 @@ def test_uninstall_py_wrapper_removes_entries():
 
 def test_default_home_branch_without_claude_config_dir():
     # The branch real installs hit: no CLAUDE_CONFIG_DIR, settings under
-    # ~/.claude. HOME (POSIX) and USERPROFILE (Windows) both point at the tmp.
+    # ~/.claude. HOME points at the tmp.
     with tempfile.TemporaryDirectory() as d:
         env = {k: v for k, v in os.environ.items() if k != 'CLAUDE_CONFIG_DIR'}
         env['HOME'] = d
-        env['USERPROFILE'] = d
         env['FLINT_OFFLINE'] = '1'
         env['FLINT_CLAUDE_BIN'] = str(Path(d) / 'no-claude')
         r = subprocess.run([sys.executable, str(ROOT / 'install.py')],
                            env=env, capture_output=True, text=True)
         assert r.returncode == 0
         cfg = json.loads((Path(d) / '.claude' / 'settings.json').read_text())
-        assert len(flint_commands(cfg)) == 3
+        assert cfg['outputStyle'] == 'ACF'
+        assert (Path(d) / '.claude' / '.flint-state.json').is_file()
 
 
 def test_invalid_settings_json_aborts_without_clobber():

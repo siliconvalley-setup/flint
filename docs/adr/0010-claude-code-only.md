@@ -19,7 +19,7 @@ Hooks run only in Claude Code: the CLI and the Desktop Code tab share one `setti
 
 Each ruleset edit needed a re-sync in the repo, then a re-paste and a re-upload in the GUI. At removal, both lagged the Claude Code setup:
 
-- Chat derivados were not re-derived after the ruleset edits from 2026-11-08 on ([ruleset history](../style-core/ruleset.md#history)). Chat Project instructions were re-derived from `rules/*.md` only (2026-11-24, 2026-11-27).
+- Chat derivados were not re-derived after the ruleset edits from 2026-11-08 on ([ruleset history](https://github.com/siliconvalley-setup/flint/blob/cff6824f9b1756d1c36a0850a16b7c1b9864ed72/docs/style-core/ruleset.md#history)). Chat Project instructions were re-derived from `rules/*.md` only (2026-11-24, 2026-11-27).
 - The Cowork skill body was `<important>ACF Output-Style</important>`: a pointer to `output-styles/acf.md`. Cowork runs in a remote VM without the host filesystem (confirmed 2026-07-28), so the pointer led nowhere.
 
 ## Decision
@@ -43,3 +43,7 @@ Each ruleset edit needed a re-sync in the repo, then a re-paste and a re-upload 
   - Cowork skill (Claude Help Center "Use skills in Claude", read 2026-12-06): `Customize` → `Skills` → `flint` → `...` next to the toggle → `Delete` → confirm.
   - Style: delete the flint custom style. Path not verified: the Help Center styles article returned 404 on 2026-12-06, and a Google AI Overview says custom styles moved to `Customize` → `Skills`. Install path (2026-07-28): `+` next to prompt → `Use style` → `Create & edit styles`.
 - ADR [0001](./0001-extraction-and-vendored-pin.md) amended: derivados out of its Decision.
+
+## Amendment 2026-12-07
+
+Style hook, `flint.md` and `flint-submit.md` removed ([ADR 0011](./0011-remove-style-hook-and-windows.md)). The first Consequence (ruleset edit loop) and test 13a no longer apply.

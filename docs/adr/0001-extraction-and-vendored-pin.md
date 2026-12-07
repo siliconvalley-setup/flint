@@ -8,7 +8,7 @@ status: stable
 
 # ADR 0001 — flint extracted from vmCODE; consumers vendor a pinned copy
 
-Date: 2026-07-21 · Status: accepted
+Date: 2026-07-21 · Status: accepted; ruleset and hook parts superseded by ADR [0011](./0011-remove-style-hook-and-windows.md)
 
 ## Context
 
@@ -42,6 +42,10 @@ Repo moved to `siliconvalley-setup` org.
 ## Amendment 2026-12-06
 
 Chat and Cowork derivados removed ([ADR 0010](./0010-claude-code-only.md)): flint serves Claude Code only. Superseded context: "Claude Desktop surfaces had nothing" was one reason to extract flint.
+
+## Amendment 2026-12-07
+
+Style hook and ruleset removed ([ADR 0011](./0011-remove-style-hook-and-windows.md)). Superseded: the ruleset and hook in the Decision, the first two Consequences (ruleset/hook propagation, the three-geometry ruleset lookup) and the wording-drift reason in Context. The canonical-home rule stays for the config.
 
 ## Alternatives rejected
 

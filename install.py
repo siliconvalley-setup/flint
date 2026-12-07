@@ -12,7 +12,8 @@ which also pulls each external source. Updating = `git pull` + re-run.
 
 Config dir: $CLAUDE_CONFIG_DIR, default ~/.claude. What flint wrote is kept in
 <config dir>/.flint-state.json: the next run prunes what flint no longer ships,
-and --uninstall removes exactly that. Windows: style hooks only.
+and --uninstall removes exactly that. Both strip old flint style-hook entries
+from settings.json. Windows is unsupported: there both only strip those entries.
 """
 import json
 import os
@@ -27,15 +28,13 @@ from pathlib import Path
 if sys.version_info < (3, 7):
     sys.exit('flint install: needs Python 3.7+')
 
-EVENTS = ('SessionStart', 'SubagentStart', 'UserPromptSubmit')
 ROOT = Path(__file__).resolve().parent
-HOOK = ROOT / 'hooks' / 'flint-style.sh'
-# Identifies a flint entry in any clone location — old paths (a moved clone,
-# a vmCODE-era registration) match too and get re-pointed on install.
+# Identifies an old flint style-hook entry (removed, ADR 0011) in any clone
+# location, a vmCODE-era registration included: install and --uninstall strip it.
 MARKER = 'flint-style.sh'
 
 
-FULL_CONFIG = os.name != 'nt'   # Windows: style hooks only, no links (README)
+WINDOWS = os.name == 'nt'   # unsupported (ADR 0011): strip old hook entries only
 
 
 def config_dir():
@@ -573,24 +572,6 @@ def load_state():
     return data if isinstance(data, dict) else {}
 
 
-def hook_specs(hook=HOOK):
-    """One (event, hook_obj, command) per event. The event travels as argv;
-    the path is double-quoted so a clone under a path with spaces survives
-    the shell (caveman #157 class)."""
-    specs = []
-    for event in EVENTS:
-        # Forward slashes: valid Windows path form, inert in double-quoted
-        # shell text, no-op on POSIX. Git Bash rejects native backslashes
-        # inside the quotes (rc 1 on the executed command).
-        cmd = '"{}" {}'.format(str(hook).replace('\\', '/'), event)
-        specs.append((event,
-                      {'matcher': '', 'hooks': [{'type': 'command', 'command': cmd,
-                                                 'timeout': 10,
-                                                 'statusMessage': 'Loading flint style...'}]},
-                      cmd))
-    return specs
-
-
 def _commands(hook_list):
     for entry in hook_list:
         for h in entry.get('hooks', []):
@@ -602,21 +583,9 @@ def _strip_flint(hook_list):
             if not any(MARKER in c for c in _commands([entry]))]
 
 
-def apply(cfg, hook=HOOK):
-    """Drop stale flint entries (old paths), register the 3 current ones."""
-    hooks = cfg.setdefault('hooks', {})
-    for event, hook_obj, cmd in hook_specs(hook):
-        entries = hooks.get(event)
-        if not isinstance(entries, list):
-            entries = []
-        entries = _strip_flint(entries)
-        entries.append(hook_obj)
-        hooks[event] = entries
-    return cfg
-
-
 def remove(cfg):
-    """Remove flint entries from every event; foreign hooks untouched."""
+    """Remove old flint style-hook entries from every event; foreign hooks
+    untouched, an event left empty goes."""
     hooks = cfg.get('hooks')
     if isinstance(hooks, dict):
         for event, entries in list(hooks.items()):
@@ -654,16 +623,26 @@ def save(path, cfg):
     tmp.replace(path)
 
 
+def strip_windows(cfg):
+    """Windows: drop old flint hook entries, write nothing else."""
+    before = json.dumps(cfg, sort_keys=True)
+    remove(cfg)
+    if json.dumps(cfg, sort_keys=True) != before:
+        save(settings_path(), cfg)
+        print('flint: removed old style hooks from {}'.format(settings_path()))
+    print('flint: Windows is unsupported; nothing else was installed or removed')
+
+
 def uninstall(cfg, state):
-    if FULL_CONFIG:
-        remove_settings(cfg, state)
-        apply_plugin_dirs(cfg, [], state.get('plugin_dirs', []))
-        if cfg.get('env') == {} and 'env' in state.get('forced', {}):
-            del cfg['env']
+    if WINDOWS:
+        return strip_windows(cfg)
+    remove_settings(cfg, state)
+    apply_plugin_dirs(cfg, [], state.get('plugin_dirs', []))
+    if cfg.get('env') == {} and 'env' in state.get('forced', {}):
+        del cfg['env']
     save(settings_path(), remove(cfg))
-    if FULL_CONFIG:
-        remove_links(state.get('links', {}))
-        link_ai_memory_token(state.get('ai_memory_link', False), remove=True)
+    remove_links(state.get('links', {}))
+    link_ai_memory_token(state.get('ai_memory_link', False), remove=True)
     if state_path().exists():
         state_path().unlink()
     print('flint: removed from {}'.format(config_dir()))
@@ -672,10 +651,8 @@ def uninstall(cfg, state):
 def install(cfg, state):
     """Settings first (policy lands even if a later step fails), then the
     state that names what flint owns, then the network/CLI steps."""
-    if not FULL_CONFIG:
-        save(settings_path(), apply(cfg))
-        print('flint: style hooks registered in {} -> {}'.format(settings_path(), HOOK))
-        return
+    if WINDOWS:
+        return strip_windows(cfg)
     forced = read_json(ROOT / 'settings.json')
     forced['env'] = dict(forced.get('env', {}), **read_env(ROOT / 'env.sh'))
     defaults = read_json(ROOT / 'settings.defaults.json')
@@ -688,7 +665,7 @@ def install(cfg, state):
         'links': state.get('links', {}),
         'ai_memory_link': state.get('ai_memory_link', False),
     }
-    save(settings_path(), apply(cfg))
+    save(settings_path(), remove(cfg))
     save(state_path(), new_state)
 
     fetch_external(external_specs() + list(dict.fromkeys(
@@ -722,9 +699,9 @@ def install(cfg, state):
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
     removing = '--uninstall' in args
-    if not removing and not HOOK.is_file():
-        sys.exit('flint install: hook not found at {} — run from the clone'
-                 .format(HOOK))
+    if not removing and not (ROOT / 'settings.json').is_file():
+        sys.exit('flint install: settings.json not found in {} — run from the clone'
+                 .format(ROOT))
     cfg = load(settings_path())
     (uninstall if removing else install)(cfg, load_state())
     return 0

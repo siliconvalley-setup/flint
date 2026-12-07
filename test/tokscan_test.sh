@@ -1,7 +1,6 @@
 #!/bin/sh
-# tokscan suite: one seam, the CLI. Fixture config dir built by shell (native
-# Windows python cannot open Git Bash POSIX paths); tokscan runs from inside
-# the fixture with a RELATIVE CLAUDE_CONFIG_DIR, so no path conversion applies.
+# tokscan suite: one seam, the CLI. Fixture config dir built by shell; tokscan
+# runs from inside the fixture with a RELATIVE CLAUDE_CONFIG_DIR.
 # Usage: sh test/tokscan_test.sh   (prints ok/FAIL lines, exits 1 on any FAIL)
 set -u
 cd "$(dirname "$0")/.." || exit 1
