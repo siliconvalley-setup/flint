@@ -88,7 +88,7 @@ Basis: 84 `epic-ticket` transcripts with 7,542 Bash calls. Under the default rul
 - Every new session starts in `auto` after `./install.sh` writes the forced key. A running session keeps its mode until it restarts.
 - The allow entries are prose that a model reads, not matchers, and the verdicts vary between runs of the same action. A routine block is fixed by adding or rewording an entry, and the fix is proven with repeated runs, not one.
 - First `auto` epic in a repo whose merge deploys: watch the merge. If **Production Deploy** blocks it, the merge exception gains "this also clears Production Deploy for that merge".
-- Install-guard: [ADR 0006](./0006-install-guard.md) Limits amended. Under `auto` the classifier now judges the prefix rerun.
+- Install-guard: [ADR 0006](./0006-install-guard.md) Limits amended. Under `auto` the classifier now judges the prefix rerun. Superseded by the amendment below.
 - The `environment` entries name the operator's orgs, services and data stores. Edit them when an org, service or store changes.
 - `test/install_test.py` asserts `defaultMode` `auto` and the block shape: both lists start with `"$defaults"`, the 8 environment and 3 allow labels in order, no forced deny list, and a user's own `soft_deny` kept.
 
@@ -96,3 +96,7 @@ Basis: 84 `epic-ticket` transcripts with 7,542 Bash calls. Under the default rul
 
 - Mode only: set `permissions.defaultMode` back to `"bypassPermissions"` in `settings.json` and its two test asserts, then run `./install.sh`.
 - Rules too: remove `autoMode` from `settings.json` and its test, then run `./install.sh`. The installer prunes flint's `environment` and `allow` from the user's settings, because `.flint-state.json` records them.
+
+## Amendment 2026-12-07 (#235)
+
+The install-guard mod and `FLINT_INSTALL_OK=1` are removed ([ADR 0014](./0014-remove-install-guard.md)). Decision 5 and its `epic-ticket` line are obsolete. The `FLINT_INSTALL_OK=1` rows in the trial record stay as history.
