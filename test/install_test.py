@@ -696,28 +696,41 @@ def test_a_link_the_user_repointed_survives_uninstall():
         assert os.readlink(str(link)) == str(mine)
 
 
-def test_skills_shadowed_by_the_users_links_end_the_run_in_one_block():
+HELD = 'flint: WARN: your paths hold these flint links'
+
+
+def test_paths_the_user_holds_end_the_run_in_one_block():
     with tempfile.TemporaryDirectory() as d:
         agents = Path(d) / 'home' / '.agents' / 'skills'
         for name in ('tdd', 'handoff'):
             (agents / name).mkdir(parents=True)
             (Path(d) / 'skills').mkdir(exist_ok=True)
             (Path(d) / 'skills' / name).symlink_to(agents / name)
-        rule = Path(d) / 'rules' / 'rules.md'           # not a skill: inline warning
+        rule = Path(d) / 'rules' / 'rules.md'           # not a skill: same block
         rule.parent.mkdir()
-        rule.symlink_to(Path(d) / 'mine.md')
+        rule.write_text('mine')
         r = run_cli(d)
         assert r.returncode == 0, r.stderr
-        tail = r.stderr.splitlines()[-3:]
-        assert tail == ['flint: WARN: flint skills shadowed by a link you made (flint\'s copy does not load):',
-                        '  handoff -> {}'.format(agents / 'handoff'),
-                        '  tdd -> {}'.format(agents / 'tdd')], r.stderr
-        assert r.stderr.count('shadowed by a link') == 1
-        assert '{} exists'.format(rule) in r.stderr
-        assert '{} exists'.format(Path(d) / 'skills' / 'tdd') not in r.stderr
+        tail = r.stderr.splitlines()[-4:]
+        assert tail == [HELD + ' (flint\'s version does not load); `rm -r` each, then re-run:',
+                        '  rm -r {}'.format(rule),
+                        '  rm -r {}   # -> {}'.format(Path(d) / 'skills' / 'handoff', agents / 'handoff'),
+                        '  rm -r {}   # -> {}'.format(Path(d) / 'skills' / 'tdd', agents / 'tdd')], r.stderr
+        assert r.stderr.count(HELD) == 1 and r.stderr.count(str(rule)) == 1   # no other warning
         assert os.readlink(str(Path(d) / 'skills' / 'tdd')) == str(agents / 'tdd')
+        assert rule.read_text() == 'mine'
     with tempfile.TemporaryDirectory() as d:                  # nothing held, no block
-        assert 'shadowed by a link' not in run_cli(d).stderr
+        assert HELD not in run_cli(d).stderr
+
+
+def test_the_held_block_quotes_a_path_for_the_shell():
+    with tempfile.TemporaryDirectory() as d:
+        cfg = Path(d) / 'my config'
+        (cfg / 'rules' / 'rules.md').parent.mkdir(parents=True)
+        (cfg / 'rules' / 'rules.md').write_text('mine')
+        r = run_cli(cfg)
+        assert r.returncode == 0, r.stderr
+        assert "  rm -r '{}'".format(cfg / 'rules' / 'rules.md') in r.stderr.splitlines()
 
 
 def test_a_marketplace_with_a_string_source_does_not_crash():
@@ -927,6 +940,80 @@ def test_windows_writes_nothing_for_antigravity():
         assert run_windows(Path(d) / 'cfg', home=home).returncode == 0
         assert sorted(snapshot(home)) == []
         assert not (home / '.gemini' / 'config').exists()
+
+
+def flint_skills(clone):
+    """{name: source} for every skill flint ships from this clone, local and external."""
+    return {name: src for kind, name, src in install.link_sources(clone) if kind == 'skills'}
+
+
+def add_external_skill(clone, name='ext-skill'):
+    skill = clone / '.cache' / 'git' / 'repo' / 'skills' / name
+    skill.mkdir(parents=True)
+    (skill / 'SKILL.md').write_text('---\nname: {}\n---\n'.format(name))
+    return skill
+
+
+def test_antigravity_gets_one_link_per_flint_skill():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home = make_clone(d).resolve(), agy_home(d)
+        external = add_external_skill(clone)
+        cfg = Path(d) / 'cfg'
+        assert run_cli(cfg, root=clone, home=home).returncode == 0
+        skills = home / '.gemini' / 'config' / 'skills'
+        want = flint_skills(clone)
+        assert want['ext-skill'] == external and 'tdd' in want
+        assert sorted(p.name for p in skills.iterdir()) == sorted(want)
+        state = json.loads((cfg / '.flint-state.json').read_text())
+        for name, src in want.items():
+            assert os.readlink(str(skills / name)) == str(src), name
+            assert state['links'][str(skills / name)] == str(src), name
+        # CLI-only roots and the skills manifest are never written.
+        for rel in ('skills', 'antigravity-cli/skills', 'config/skills.json'):
+            assert not (home / '.gemini' / rel).exists(), rel
+        shutil.rmtree(str(clone / 'skills' / 'tdd'))           # flint stops shipping it
+        assert run_cli(cfg, root=clone, home=home).returncode == 0
+        assert not (skills / 'tdd').is_symlink() and not (skills / 'tdd').exists()
+        state = json.loads((cfg / '.flint-state.json').read_text())
+        assert str(skills / 'tdd') not in state['links']
+
+
+def test_user_paths_at_antigravity_skill_paths_are_kept_and_listed():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home = make_clone(d).resolve(), agy_home(d)
+        cfg = Path(d) / 'cfg'
+        skills = home / '.gemini' / 'config' / 'skills'
+        agents = home / '.agents' / 'skills' / 'grilling'
+        agents.mkdir(parents=True)
+        (skills / 'tdd').mkdir(parents=True)                    # a stale copy
+        (skills / 'tdd' / 'SKILL.md').write_text('old copy')
+        (skills / 'handoff').write_text('a file')
+        (skills / 'grilling').symlink_to(agents)                # a foreign link
+        mine = snapshot(skills)
+        r = run_cli(cfg, root=clone, home=home)
+        assert r.returncode == 0, r.stderr
+        assert {k: v for k, v in snapshot(skills).items() if k in mine} == mine
+        state = json.loads((cfg / '.flint-state.json').read_text())
+        for name in ('tdd', 'handoff', 'grilling'):
+            assert str(skills / name) not in state['links'], name
+        lines = r.stderr.splitlines()
+        block = lines[lines.index(next(l for l in lines if l.startswith(HELD))):]
+        assert block[1:] == ['  rm -r {}   # -> {}'.format(skills / 'grilling', agents),
+                             '  rm -r {}'.format(skills / 'handoff'),
+                             '  rm -r {}'.format(skills / 'tdd')], r.stderr
+        assert all(r.stderr.count(str(skills / n)) == 1 for n in ('tdd', 'handoff', 'grilling'))
+        assert (skills / 'brainstorming').is_symlink()           # the rest is linked
+        r = run_cli(cfg, '--uninstall', root=clone, home=home)   # user copies stay
+        assert r.returncode == 0, r.stderr
+        assert snapshot(skills) == mine
+        run_cli(cfg, root=clone, home=home)
+        shutil.rmtree(str(skills / 'tdd'))                        # the operator frees them
+        (skills / 'handoff').unlink()
+        (skills / 'grilling').unlink()
+        r = run_cli(cfg, root=clone, home=home)
+        assert r.returncode == 0 and HELD not in r.stderr, r.stderr
+        for name in ('tdd', 'handoff', 'grilling'):
+            assert os.readlink(str(skills / name)) == str(clone / 'skills' / name), name
 
 
 def test_agy_validates_the_generated_plugin():

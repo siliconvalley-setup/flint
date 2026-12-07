@@ -2,7 +2,7 @@
 
 Operator's Claude Code config in one repo — skills, agents, rules, output styles, settings policy, plugins, mods, statusline, env — laid out like `~/.claude`, applied by one idempotent `./install.sh`.
 
-Targets ([ADR 0015](docs/adr/0015-multi-product-targets.md)): Claude Code (CLI, Desktop Code tab) always; Antigravity (`agy`, App, IDE) when installed: flint rules and the ACF style as an always-on flint plugin, off with `agy plugin disable flint`.
+Targets ([ADR 0015](docs/adr/0015-multi-product-targets.md)): Claude Code (CLI, Desktop Code tab) always; Antigravity (`agy`, App, IDE) when installed: flint rules and the ACF style as an always-on flint plugin, off with `agy plugin disable flint`; flint skills under their plain names.
 
 macOS/Linux. Windows is unsupported: there the installer only removes old flint hook entries.
 
