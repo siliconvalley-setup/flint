@@ -3,12 +3,12 @@ type: Architecture Decision Record
 title: ADR 0005 — No native web tools
 description: Forced deny removes native WebSearch, WebFetch; one search chain: firecrawl search (Local web stack since 2026-11-26) → agent-browser, CLI and Desktop SSH; agent web-research returns validated web-research/v1 JSON.
 tags: [adr]
-status: stable
+status: superseded
 ---
 
 # ADR 0005 — No native web tools: one search chain, free first
 
-Date: 2026-11-11 · Status: accepted · Issue: #102
+Date: 2026-11-11 · Status: superseded by ADR [0012](./0012-native-web-tools-routed-by-task.md) (2026-12-07): native tools back, routed by task; the chain, web-research agent, validator and guard below stay in force · Issue: #102
 
 ## Context
 

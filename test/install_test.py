@@ -57,14 +57,15 @@ def test_install_forces_policy_and_keeps_user_choices():
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / 'settings.json').write_text(json.dumps({
             'model': 'sonnet',                                   # a user /model pick
-            'permissions': {'allow': ['Bash(make *)'], 'defaultMode': 'default'},
+            'permissions': {'allow': ['Bash(make *)'], 'defaultMode': 'default',
+                            'deny': ['WebFetch', 'WebSearch']},  # left by an install before ADR 0012
             'enabledPlugins': {'typescript-lsp@claude-plugins-official': False},
         }))
         assert run_cli(d).returncode == 0
         cfg = read_settings(d)
         perms = cfg['permissions']
         assert perms['defaultMode'] == 'bypassPermissions'       # forced
-        assert {'WebFetch', 'WebSearch'} <= set(perms['deny'])
+        assert not {'WebFetch', 'WebSearch'} & set(perms['deny'])  # ADR 0012: native web tools back
         # ADR 0006 Decision 2 (no longer required, kept as a record): installs go to mods/install-guard.
         assert not [r for r in perms['deny'] + perms.get('ask', []) if r.split('(', 1)[0] in ('Bash', 'Edit', 'Read')]
         assert perms.get('blockReadsOutsideWorkingDirectories') is not True

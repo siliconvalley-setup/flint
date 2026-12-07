@@ -5,7 +5,7 @@ description: "Web search and page reads on the Local web stack: firecrawl search
 
 # web-search
 
-Native `WebSearch`/`WebFetch` removed. Route: docs → `ctx7`; find pages → `firecrawl search` → browser search; known URL → `firecrawl scrape`.
+Route: docs → `ctx7`; quick lookup (one search, or one known page) → native `WebSearch`/`WebFetch`; research of ≥ 3 searches or pages, a comparison, an opinion survey, or a walled site (Reddit, LinkedIn, X, Facebook) → agent `web-research`; native tool fails or is blocked, and inside agent `web-research` (Bash only) → find pages: `firecrawl search` → browser search; known URL: `firecrawl scrape`.
 
 ## Query — firecrawl search and browser search
 - First try: words a human types. 3–8 words or a short question, in the target pages' language. Name brand or site in words, not `site:`. Natural queries get the AI Overview and pages on domains you did not guess.
