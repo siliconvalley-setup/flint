@@ -36,6 +36,9 @@ export CLAUDE_CODE_ENABLE_AWAY_SUMMARY=0
 export CLAUDE_CODE_DISABLE_CRON=1
 # System `rg` (ripgrep 16, rules/ripgrep.md), not the bundled one.
 export USE_BUILTIN_RIPGREP=0
+# Antigravity CLI (`agy` 1.5.26+): the same for agy, counterpart of USE_BUILTIN_RIPGREP
+# above. agy reads it when started from a shell that sources this file; inert in Claude.
+export ANTIGRAVITY_DISABLE_EMBEDDED_RIPGREP=true
 # Subagents start fresh (no fork of the parent context) (issue #47).
 export CLAUDE_CODE_FORK_SUBAGENT=0
 
