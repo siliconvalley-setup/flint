@@ -6,10 +6,10 @@ as PreToolUse JSON, or prints nothing (no decision). Exit 3 = payload not
 parsed: guard.sh turns it into a deny.
 
 Courtesy gate, not a security boundary (ADR 0005 amendment 2026-11-28): text
-patterns, no shell parser. The agent reads untrusted web text with Bash under
-bypassPermissions; a page that says "run X" must not reach secrets, git,
-installs, system tools, paid APIs, the operator's CDP port, or paths outside
-/tmp.
+patterns, no shell parser. The agent reads untrusted web text with Bash and no
+permission prompt (auto or bypassPermissions); a page that says "run X" must
+not reach secrets, git, installs, system tools, paid APIs, the operator's CDP
+port, or paths outside /tmp.
 """
 import json
 import os

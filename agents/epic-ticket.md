@@ -41,6 +41,8 @@ Default path. Adapt order and depth to the ticket.
 
 A question stops the whole epic. Ask only when ticket, code, written rules and docs settle nothing, or work needs a secret or a destructive step the ticket does not name. Apply written rules as written; waiving one is never your call.
 
+Install-guard ask (new package or tool) → question; recommend the owner adds it on the default branch. Under `auto`, a yes in the ticket body does not pass the classifier (ADR 0013).
+
 Post on ticket: what blocks, the readings and the one you recommend, branch holding work, "decide in the ticket body, then re-run". Commit work in progress to that branch without pushing, then check out the default branch.
 
 ## Return

@@ -61,7 +61,7 @@ def test_install_forces_policy_and_keeps_user_choices():
         assert run_cli(d).returncode == 0
         cfg = read_settings(d)
         perms = cfg['permissions']
-        assert perms['defaultMode'] == 'bypassPermissions'       # forced
+        assert perms['defaultMode'] == 'auto'                    # forced (ADR 0013)
         assert not {'WebFetch', 'WebSearch'} & set(perms['deny'])  # ADR 0012: native web tools back
         assert not {'ListAgents', 'ExitPlanMode'} & set(perms['deny'])  # epic #208 item 19
         assert 'EnterPlanMode' in perms['deny']
@@ -92,14 +92,14 @@ def test_install_forces_policy_and_keeps_user_choices():
 
 
 def test_forced_auto_mode_adds_flint_rules_to_the_classifier_defaults():
-    # Epic #208 item 18, ADR 0013 (proposed): auto mode prepared, not switched on.
+    # Epic #208 item 18, ADR 0013: auto is the default mode, after the #217 trial.
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / 'settings.json').write_text(json.dumps({
             'autoMode': {'soft_deny': ['$defaults', 'a rule the user wrote']},
         }))
         assert run_cli(d).returncode == 0
         cfg = read_settings(d)
-        assert cfg['permissions']['defaultMode'] == 'bypassPermissions'  # until the owner-run trial
+        assert cfg['permissions']['defaultMode'] == 'auto'
         auto = cfg['autoMode']
         labels = {k: [rule.split(':', 1)[0] for rule in auto[k][1:]] for k in ('environment', 'allow')}
         assert auto['environment'][0] == '$defaults'
