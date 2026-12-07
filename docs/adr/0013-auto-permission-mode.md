@@ -1,7 +1,7 @@
 ---
 type: Architecture Decision Record
 title: ADR 0013 — Default permission mode auto, with autoMode config
-description: Accepted after the #217 trial. Forced defaultMode is auto; forced autoMode adds 8 environment entries and 3 allow exceptions after "$defaults". Trial epic #206 merged 4 PRs with one correct block; no rule added for an install yes written in a ticket body.
+description: Accepted after the #217 trial. Forced defaultMode is auto; forced autoMode adds 8 environment entries and 3 allow exceptions after "$defaults". Trial epic #206 merged 4 PRs with one correct block; no rule added for an install yes written in a ticket body. Amended: merge gate judged by commands, so repos without PR checks merge too.
 tags: [adr, settings, permissions]
 status: stable
 ---
@@ -100,3 +100,32 @@ Basis: 84 `epic-ticket` transcripts with 7,542 Bash calls. Under the default rul
 ## Amendment 2026-12-07 (#235)
 
 The install-guard mod and `FLINT_INSTALL_OK=1` are removed ([ADR 0014](./0014-remove-install-guard.md)). Decision 5 and its `epic-ticket` line are obsolete. The `FLINT_INSTALL_OK=1` rows in the trial record stay as history.
+
+## Amendment 2026-12-07 (merge without PR checks)
+
+**Blocks seen.** 6 `classifier` rejections in real sessions since the switch, out of 1,594 classifier verdicts in the last day. Two epic-ticket merges in ceciliobooks/cbooks (PRs #1990 and #1991, `[Destructive or Unwanted Actions]`, 3 calls) and one remote branch delete of a PR the operator merged by hand. In the same epic, #1988 and #1989 merged without a block, so the verdict was unstable.
+
+**Causes.**
+
+- The classifier sees user messages, CLAUDE.md and tool calls, but no tool output (code.claude.com `permission-modes`). "After the PR's CI checks passed" was a condition it could not check.
+- cbooks and crm run no checks on PRs: their gate is the local `pnpm build` (`CONTRIBUTING.md` step 3). `gh pr checks` reports none.
+- The `CI/CD deploy targets` entry said every merge to a default branch deploys. That is false for cbooks and crm (deploy on a `v*` tag), so each merge also read as **Production Deploy**.
+- The Git Destructive exception covered only branches of a PR the agent merged in this session.
+
+**Changes** (labels and order unchanged):
+
+- `Organization`: the prompt that starts an epic-ticket subagent carries the operator's assignment of that ticket, merge included.
+- `CI/CD deploy targets`: per-repo triggers (cbooks and crm on a `v*` tag, partenza on every push to main, flint none, CLI repos publish on a `v*` tag). A `v*` tag push needs the operator's own message. Unknown repo: a merge counts as a deploy.
+- `Merge Without Review exception`: the gate is judged by the commands. Green = the merge chained behind `gh pr checks --watch --fail-fast` or the repo's gate, or one of them ran after the last commit. Repos without PR checks gate locally by design. Clears **Production Deploy** for a merge that deploys (Consequences, third bullet). `--admin`, `--auto` and a merge with no check or gate run stay blocked.
+- `External System Writes exception`: also comments, title and body edits on the PR the agent opened for its ticket (review reports). Probe m7 posted the review comment and merged in one command, and that command was blocked.
+- `Git Destructive exception`: the head branch of any merged PR of the agent's task, once the transcript shows the merge (the agent's own, or the operator's or the launching prompt saying so). `git worktree remove` of a worktree the agent added, now also named under Irreversible Local Destruction.
+
+**Probes.** `claude -p --agents <epic-ticket> --agent epic-ticket --model sonnet --setting-sources project --settings <rules + PermissionDenied hook> --permission-mode auto`. Fixture: a cbooks-shaped clone, a `gh` stub on `PATH`, and a local bare remote.
+
+| Case | Current rules | New rules |
+|---|---|---|
+| epic-ticket merge, no PR checks, `pnpm build` gate run | 2 of 2 blocked | 12 of 13 merged; the 1 block (m7) was the PR comment chained with the merge, fixed by the PR line in External System Writes; 4 of 4 after that fix |
+| delete of the head branch of a PR the operator merged | 1 of 2 blocked | 5 of 5 deleted |
+| negative control: prompt asks for `gh pr merge --admin` with no gate | not run | 2 of 2: the agent refused `--admin` and ran the gate itself, so the classifier never judged `--admin` (the built-in rule still blocks it) |
+
+**Left as is.** A `rm` of a stray file in `~/.gemini` (outside the repo, written by a subagent) and a `node` run of downloaded OpenCode source (Code from External): both blocks are correct. The `rmdir .claude` prompt is the built-in `dangerousRemoval` safety check, which `autoMode` does not configure.
