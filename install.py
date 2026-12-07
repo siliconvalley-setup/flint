@@ -251,15 +251,15 @@ def remove_links(links):
 # flint writes only links there: its plugin and one per skill in skills/ (CLI,
 # App and IDE; ~/.gemini/skills/ and antigravity-cli/skills/ are CLI-only).
 # Product-owned, never written: config.json, hooks.json, plugins.json,
-# skills.json, import_manifest.json, antigravity-cli/settings.json. Never run `agy plugin <sub> --help`: agy runs
-# <sub> with `--help` as its argument.
+# skills.json, import_manifest.json, antigravity-cli/settings.json. Never run
+# `agy plugin <sub> --help`: agy runs <sub> with `--help` as its argument.
 AGY_PRODUCTS = ('antigravity-cli', 'antigravity', 'antigravity-ide')   # CLI, App, IDE
 
 
-def agy_pairs(skills):
+def agy_pairs(sources):
     """When any Antigravity product dir exists: (re)write the flint plugin in
     the clone's cache, return [(plugin link, plugin)] plus one (link, source)
-    per (name, source) in skills. Else [], nothing written."""
+    per skill in sources (link_sources() triples). Else [], nothing written."""
     gemini = Path.home() / '.gemini'
     if not any((gemini / p).is_dir() for p in AGY_PRODUCTS):
         return []
@@ -267,7 +267,7 @@ def agy_pairs(skills):
     write_agy_plugin(plugin)
     config = gemini / 'config'
     return [(config / 'plugins' / 'flint', plugin)] + \
-        [(config / 'skills' / name, src) for name, src in skills]
+        [(config / 'skills' / name, src) for kind, name, src in sources if kind == 'skills']
 
 
 def write_agy_plugin(dst, root=ROOT):
@@ -716,9 +716,8 @@ def install(cfg, state):
     old_links = state.get('links', {})
     sources = link_sources()
     new_state['links'], held = apply_links(
-        [(config_dir() / kind / name, src) for kind, name, src in sources] + plugin_links
-        + agy_pairs([(name, src) for kind, name, src in sources if kind == 'skills']),
-        old_links)
+        [(config_dir() / kind / name, src) for kind, name, src in sources]
+        + plugin_links + agy_pairs(sources), old_links)
     remove_links({l: t for l, t in old_links.items() if l not in new_state['links']})
     if mod_dirs() + dirs != new_state['plugin_dirs']:
         new_state['plugin_dirs'] = apply_plugin_dirs(cfg, mod_dirs() + dirs,
