@@ -15,7 +15,7 @@ import install  # noqa: E402
 
 
 def run_cli(config_dir, *args, root=ROOT, home=None, claude_bin=None, path=None,
-            extra_env=None):
+            extra_env=None, py_flags=()):
     """install.py with a fake config dir AND a fake HOME, so no write can
     reach this machine's. Offline: no fetch of the external skills. No `claude`
     unless the test passes a stub."""
@@ -26,7 +26,7 @@ def run_cli(config_dir, *args, root=ROOT, home=None, claude_bin=None, path=None,
     env.update(extra_env or {})
     if path is not None:
         env['PATH'] = str(path)
-    return subprocess.run([sys.executable, str(Path(root) / 'install.py'), *args],
+    return subprocess.run([sys.executable, *py_flags, str(Path(root) / 'install.py'), *args],
                           env=env, capture_output=True, text=True)
 
 
@@ -168,6 +168,19 @@ def test_an_unknown_argument_exits_2_and_touches_nothing():
             assert r.stderr.startswith('flint install: unknown argument {}\n'.format(args[-1])), args
             assert 'install.py --uninstall' in r.stderr, args
             assert r.stdout == '', args
+            assert snapshot(d) == before, args
+
+
+def test_help_and_an_unknown_argument_do_not_need_docstrings():
+    # python3 -OO strips __doc__: usage must not come from it.
+    for args in (('--help',), ('--bogus',)):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'settings.json').write_text('{"model": "sonnet"}')
+            before = snapshot(d)
+            plain = run_cli(d, *args)
+            stripped = run_cli(d, *args, py_flags=('-OO',))
+            assert stripped.returncode == plain.returncode, (args, stripped.stderr)
+            assert (stripped.stdout, stripped.stderr) == (plain.stdout, plain.stderr), args
             assert snapshot(d) == before, args
 
 
@@ -884,6 +897,34 @@ def test_invalid_settings_json_aborts_without_clobber():
         assert r.returncode != 0
         assert 'nothing was changed' in r.stderr
         assert p.read_text() == '{broken'
+
+
+def test_a_settings_json_that_is_not_an_object_aborts_without_clobber():
+    for text in ('[]', '"x"', '1', 'null'):
+        for args in ((), ('--uninstall',)):
+            with tempfile.TemporaryDirectory() as d:
+                p = Path(d) / 'settings.json'
+                p.write_text(text)
+                r = run_cli(d, *args)
+                assert r.returncode != 0, (text, args)
+                assert r.stderr.strip() == 'flint install: {} is not a JSON object; fix it ' \
+                    'first, nothing was changed'.format(p), (text, args, r.stderr)
+                assert snapshot(d) == {'settings.json': text.encode()}, (text, args)
+
+
+def test_uninstall_without_state_adds_no_env():
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / 'settings.json').write_text(json.dumps({'hooks': {'PreToolUse': 'x'}}))
+        assert run_cli(d, '--uninstall').returncode == 0
+        assert read_settings(d) == {'hooks': {'PreToolUse': 'x'}}
+
+
+def test_uninstall_leaves_a_non_object_env_as_it_was():
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / 'settings.json').write_text(json.dumps({'env': 'x'}))
+        r = run_cli(d, '--uninstall')
+        assert r.returncode == 0, r.stderr
+        assert read_settings(d) == {'env': 'x'}
 
 
 if __name__ == '__main__':
