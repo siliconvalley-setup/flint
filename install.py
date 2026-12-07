@@ -362,23 +362,26 @@ def _cut(text, items, k):
     return text[:items[0][1]] + text[stop:]
 
 
-def apply_list_entries(text, key, entries, prev):
+def apply_list_entries(text, key, entries, prev, owns_key=False):
     """Edit the JSON object text ('' = no file): drop the entries flint added
     last run (prev), then append each entry the list does not hold, after the
     user's. A text edit, so the user's bytes stay and a removal undoes its
-    append. The key is created only to write, and goes when flint's removal
-    empties it. Returns (text, entries added); a non-list value is the user's:
-    (text, None)."""
+    append. The key is created only to write; a key flint created (owns_key)
+    goes when flint's removal empties it. Returns (text, entries added, flint
+    owns the key); a non-list value is the user's: (text, None, False)."""
     held = json.loads(text).get(key, []) if text else []
     if not isinstance(held, list):
-        return text, None
+        return text, None, False
     for e in prev:
         if e in held:
             k = max(i for i, x in enumerate(held) if x == e)   # flint appended it: the last
             del held[k]
             text = _cut(text, _member(text, key)[2], k)
-            if not held:
-                text = _cut(text, *_member(text, key)[:2])
+            top, m, _ = _member(text, key)
+            # An earlier duplicate key would take over: then the emptied list stays.
+            if not held and owns_key and sum(t[0] == key for t in top) == 1:
+                text = _cut(text, top, m)
+    owns_key = owns_key and key in json.loads(text or '{}')
     added = [e for e in entries if e not in held]
     if added and not text:
         text = '{}\n'
@@ -387,9 +390,10 @@ def apply_list_entries(text, key, entries, prev):
         if m is None:
             text = _append(text, top, _WS.match(text).end(),
                            '{}: [{}]'.format(json.dumps(key), json.dumps(e)))
+            owns_key = True
         else:
             text = _append(text, items, top[m][2], json.dumps(e))
-    return text, added
+    return text, added, owns_key
 
 
 def opencode_configs(prev, path):
@@ -406,29 +410,33 @@ def opencode_configs(prev, path):
 def plan_opencode(texts, entries, prev):
     """Hold entries[path] in each config, none in the others. Returns ({path:
     new text, or None = delete}, the state record {path: {"created": bool,
-    "instructions": [...]}}). A file flint created goes when removal leaves {}."""
+    "instructions": [...], "created_key": bool}}). A file flint created goes
+    when removal leaves {}."""
     writes, record = {}, {}
     for p, text in texts.items():
         rec = prev.get(p, {})
         created = rec.get('created', False) if text else True
-        new, added = apply_list_entries(text, 'instructions', entries.get(p, []),
-                                        rec.get('instructions', []))
+        new, added, owns_key = apply_list_entries(text, 'instructions', entries.get(p, []),
+                                                  rec.get('instructions', []),
+                                                  rec.get('created_key', False))
         if added is None:
             warn('{}: `instructions` is not a list; left as is'.format(p))
             continue
         if new != text:
             writes[p] = None if created and json.loads(new) == {} else new
         if added:
-            record[p] = {'created': created, 'instructions': added}
+            record[p] = {'created': created, 'instructions': added, 'created_key': owns_key}
     return writes, record
 
 
 def write_opencode(writes):
+    """Write each planned text (None = delete). A linked file (dotfiles) is
+    written, or deleted, at its target: the user's link stays."""
     for p, text in writes.items():
         if text is None:
-            Path(p).resolve().unlink()   # what flint created: through a link, its target
+            Path(p).resolve().unlink()
         else:
-            write_atomic(Path(p), text)
+            write_atomic(Path(p).resolve(), text)
 
 
 # ── Settings: forced policy + defaults ─────────────────────────────────────────
@@ -799,17 +807,17 @@ def save(path, cfg):
 
 def write_atomic(path, text):
     """Atomic write; skipped when the bytes would not change (a re-run with
-    nothing new leaves the file untouched). A linked file is written at its
-    target, so the link stays; an existing file keeps its mode."""
+    nothing new leaves the file untouched). The temp file is private from
+    its first byte (config can hold keys); an existing file keeps its mode."""
     if path.is_file() and path.read_bytes() == text.encode('utf-8'):
         return
-    path = path.resolve() if path.is_symlink() else path
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + '.flint-tmp')
-    tmp.write_text(text, encoding='utf-8')
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + '.', suffix='.flint-tmp')
+    with os.fdopen(fd, 'w', encoding='utf-8') as f:
+        f.write(text)
     if path.is_file():
-        shutil.copymode(str(path), str(tmp))
-    tmp.replace(path)
+        shutil.copymode(str(path), tmp)
+    os.replace(tmp, str(path))
 
 
 def strip_windows(cfg):

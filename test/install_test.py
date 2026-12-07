@@ -1087,7 +1087,7 @@ def test_opencode_second_run_writes_nothing_and_uninstall_restores_the_users_fil
         assert run_cli(cfg, root=clone, home=home).returncode == 0
         state = json.loads((cfg / '.flint-state.json').read_text())
         assert state['list_entries'] == {str(root / 'opencode.json'): {
-            'created': False, 'instructions': flint_instructions(clone)}}
+            'created': False, 'instructions': flint_instructions(clone), 'created_key': False}}
         first = (snapshot(root), snapshot(cfg), {p: p.stat().st_mtime_ns for p in root.rglob('*')})
         assert run_cli(cfg, root=clone, home=home).returncode == 0
         assert (snapshot(root), snapshot(cfg),
@@ -1106,6 +1106,7 @@ USER_OPENCODE = [
     ('{\n\t"instructions": ["a.md", "b.md"]\n}\n', ['a.md', 'b.md']),
     ('{}', []),
     ('{"instructions": ["x.md"], "instructions": [ "a.md" ] }', ['a.md']),
+    ('{\n  "instructions": [],\n  "a": 1\n}\n', []),
 ]
 
 
@@ -1148,6 +1149,17 @@ def test_a_linked_private_opencode_json_stays_a_link_and_private():
         assert json.loads(real.read_text()) == {'instructions': flint_instructions(clone)}
         assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
         assert os.readlink(str(root / 'opencode.json')) == str(real) and not real.exists()
+
+
+def test_a_duplicate_instructions_key_survives_flints_removal():
+    clone = Path('/c')
+    flint = flint_instructions(clone)
+    for before in ('{"instructions": "x", "instructions": %s}', '{"instructions": ["%s"], "instructions": %s}'):
+        text = before % ((json.dumps(flint),) if before.count('%s') == 1 else (flint[0], json.dumps(flint)))
+        again, added, _ = install.apply_list_entries(text, 'instructions', flint, flint, True)  # re-run
+        assert json.loads(again)['instructions'] == flint and added == flint, again
+        gone, _, _ = install.apply_list_entries(again, 'instructions', [], flint, True)  # --uninstall
+        assert json.loads(gone)['instructions'] == [], gone
 
 
 def test_an_entry_the_user_adds_after_flints_keeps_its_order():
