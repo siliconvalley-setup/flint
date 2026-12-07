@@ -65,7 +65,7 @@ def test_install_forces_policy_and_keeps_user_choices():
         assert not {'WebFetch', 'WebSearch'} & set(perms['deny'])  # ADR 0012: native web tools back
         assert not {'ListAgents', 'ExitPlanMode'} & set(perms['deny'])  # epic #208 item 19
         assert 'EnterPlanMode' in perms['deny']
-        # ADR 0006 Decision 2 (no longer required, kept as a record): installs go to mods/install-guard.
+        # ADR 0006 Decision 2 (no longer required, kept as a record; ADR 0006 deprecated by ADR 0014).
         assert not [r for r in perms['deny'] + perms.get('ask', []) if r.split('(', 1)[0] in ('Bash', 'Edit', 'Read')]
         assert perms.get('blockReadsOutsideWorkingDirectories') is not True
         assert 'PermissionRequest' not in cfg.get('hooks', {})

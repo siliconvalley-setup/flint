@@ -3,12 +3,12 @@ type: Architecture Decision Record
 title: ADR 0006 — Install guard
 description: install-guard mod asks the human for new stacks only, instead of Bash permission rules; EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS removed 2026-12-07 (dangerous-rm prompt back).
 tags: [adr]
-status: stable
+status: deprecated
 ---
 
 # ADR 0006 — Install guard: soft gate on new installs
 
-Date: 2026-11-11 · Status: accepted · Issue: #108
+Date: 2026-11-11 · Status: deprecated, replaced by [ADR 0014](./0014-remove-install-guard.md) · Issue: #108
 
 ## Context
 
