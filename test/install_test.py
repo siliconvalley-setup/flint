@@ -65,7 +65,7 @@ def test_install_forces_policy_and_keeps_user_choices():
         perms = cfg['permissions']
         assert perms['defaultMode'] == 'bypassPermissions'       # forced
         assert {'WebFetch', 'WebSearch'} <= set(perms['deny'])
-        # ADR 0006 Decision 1: installs go to mods/install-guard, not permission rules (no longer required).
+        # ADR 0006 Decision 2 (no longer required, kept as a record): installs go to mods/install-guard.
         assert not [r for r in perms['deny'] + perms.get('ask', []) if r.split('(', 1)[0] in ('Bash', 'Edit', 'Read')]
         assert perms.get('blockReadsOutsideWorkingDirectories') is not True
         assert 'PermissionRequest' not in cfg.get('hooks', {})
@@ -172,8 +172,8 @@ def test_env_sh_reaches_settings_env_and_a_plain_shell():
         assert env['CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION'] == 'false'
         assert env['DISABLE_TELEMETRY'] == '1'
         assert env['CLAUDE_CODE_FORK_SUBAGENT'] == '0'
-        # Claude Code defaults (epic #208): auto-compact, subagent auto-background,
-        # MCP description limits, the dangerous-rm prompt.
+        # Claude Code defaults: auto-compact, subagent auto-background, MCP description
+        # limits, the dangerous-rm prompt (epic #208); updates (DISABLE_UPDATES, dropped earlier).
         for gone in ('DISABLE_AUTO_COMPACT', 'CLAUDE_AUTO_BACKGROUND_TASKS',
                      'CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH',
                      'CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS', 'DISABLE_UPDATES'):

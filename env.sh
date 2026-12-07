@@ -15,9 +15,10 @@
 export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 # Foreground Bash cap 4 min (default 10): a subagent's foreground wait stays under
 # its 5-min prompt cache, and caps how long the session cannot hear the operator.
-# A command that hits the cap moves to the background, unless it starts with `sleep`.
+# A command that reaches its timeout moves to the background, unless it starts
+# with `sleep`.
 export BASH_MAX_TIMEOUT_MS=240000
-# No built-in auto memory files: memory is the ai-memory plugin.
+# No built-in auto memory: Claude does not create or load auto memory files.
 export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
 # Equals the default today (MCP tools deferred). Pinned against a default switch to
 # `auto`: 10% of a 1M window = ~100k tokens of tools loaded upfront.
