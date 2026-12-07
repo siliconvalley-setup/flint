@@ -47,7 +47,7 @@ ADR 0010 dropped Chat and Cowork because flint fed them derivados: lossy copies 
    - OpenCode: `opencode.jsonc`, `cli.json`, `service.json`, `AGENTS.md`, `plugins/`.
 7. No `--target` flag: no story needs it, and `agy plugin disable flint` is the native toggle. The Windows gate (ADR [0011](./0011-remove-style-hook-and-windows.md)) is unchanged: no target is written there.
 
-Slices (epic #97): Antigravity rules and style land with #239; Antigravity skill links with #240; the `opencode` target with #241. Until each lands, its row above is decided, not live; `docs/config/installer.md` lists what the installer writes today.
+Slices (epic #97): Antigravity rules and style landed with #239, Antigravity skill links with #240, the `opencode` target with #241. All three rows above are live; `docs/config/installer.md` lists what the installer writes in detail. Runtime checks on the signed-in surfaces are probes P1 to P4 (#242).
 
 ## Considered options
 
