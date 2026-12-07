@@ -16,7 +16,7 @@
 - Browsers: one full Chromium `/Applications/Chromium.app` for agent-browser, playwright-cli, Lighthouse. Project Playwright/Puppeteer: own headless shell, never `executablePath` to Chromium.app (install: skill **toolchain-installed**). WebKit: `~/Library/Caches/ms-playwright`. Operator Chromium session: CDP `127.0.0.1:9222`.
 
 ## Web
-Native `WebSearch`/`WebFetch` removed. Web = `ctx7`, `firecrawl`, browser search and reads.
+Route by task: library or API docs → `ctx7`; quick lookup (one search, or one known page) → native `WebSearch`/`WebFetch`; research of ≥ 3 searches or pages, a comparison, an opinion survey, or a walled site (Reddit, LinkedIn, X, Facebook) → agent `web-research`; native tool fails or is blocked → `firecrawl`, browser search and reads.
 - Before the first web call of a session, and on any web error: load skill **web-search** (route, query, pace, errors, browser steps).
 - Research of ≥ 3 searches or ≥ 3 pages, a comparison, or an opinion survey → agent `web-research`: one question per agent, ≤ 2 at once (shared search cap). Prompt = JSON request (skill **web-search**, **web-research/v1**): `mode` `research`, or `search` (depth `serp` = clean SERP, `read` = + passages); add queries that already failed, relevant memory facts; no bridge state, no caps. 1 search + 1 page → inline.
 - `web-research` result = hypothesis until `python3 -I ~/.claude/skills/web-search/validate.py check <dir>/result.json` exits 0. Exit 1 → `SendMessage` the failure list to the same agent once; still failing → use only what passes, tell the human.
