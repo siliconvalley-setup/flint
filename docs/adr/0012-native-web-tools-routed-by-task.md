@@ -34,7 +34,7 @@ Facts from the Claude Code tools reference (code.claude.com `tools-reference`, r
    | research of 3+ searches or pages, a comparison, an opinion survey, or a walled site (Reddit, LinkedIn, X, Facebook) | agent `web-research`, unchanged: Bash-only firecrawl path, validator-stamped quotes |
    | native tool fails or is blocked | firecrawl and browser chain, as before |
 
-3. The routing appears as one line in `rules/available_tools.md` **Web** and one line in skill `web-search`. Everything else in both files is unchanged (owner item 42). Agent `web-research` keeps `tools: Bash`. Inside that agent the skill line sends it to the firecrawl chain.
+3. The routing appears as one line in `rules/available_tools.md` **Web** and one line in skill `web-search`. Everything else in both files is unchanged (owner item 42). Agent `web-research` keeps `tools: Bash`. The skill line says the agent always takes the firecrawl path, because it preloads the skill and cannot call native tools.
 4. Everything from ADR 0005 and its amendments that this ADR does not replace stays in force as written there: the Local web stack chain, the pace and caps, the captcha rule, the CDP 9222 rule, the `web-research/v1` contract, the validator, the guard and the eval suite.
 
 ## Considered options
