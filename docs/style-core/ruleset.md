@@ -20,7 +20,7 @@ Product. One `<important>` line: token economy. No heading. Output style: `ACF`,
 - 2026-11-08 `bbae140`, 2026-11-11 `0a6a041`: owner cut 8 bullets to one `<important>` token-economy line. Chat derivados not re-derived.
 - 2026-11-12 to 2026-11-28: 13 direct commits edited the line (`5efdf70` to `4cf87d3`; list: `git log -- flint.md flint-submit.md`). Drift between the two files fixed twice: `flint.md` copied from `flint-submit.md` (#138 `d2b1bb3`, #155 `d0c2404`). Chat derivados not re-derived.
 - 2026-12-01 `1c7eccb`, `ece32ac`, `a4b2569`: owner cut the line to `<important>ACF Output-Style</important>`. Style rules now live in output style `output-styles/acf.md`. Cowork re-derived, test 3 anchor = `ACF Output-Style` (#166). Chat derivados not re-derived.
-- 2026-12-06: Chat and Cowork derivados deleted, with `tools/resync.py`, `tools/unwrap.py` and tests 13b–13f, 14 ([ADR 0010](../adr/0010-claude-code-only.md)). Rule "Payload verbatim" (caveman #670), last kept in Chat project instructions, dropped. Old provenance table: `git show 4e3cb93:docs/style-core/ruleset.md`.
+- 2026-12-06: Chat and Cowork derivados deleted, with `tools/resync.py`, `tools/unwrap.py` and tests 13b, 13c, 13d, 13f, 14 ([ADR 0010](../adr/0010-claude-code-only.md)). Rule "Payload verbatim" (caveman #670), last kept in Chat project instructions, dropped. Old provenance table: `git show 4e3cb93:docs/style-core/ruleset.md`.
 
 ## Hard rules
 

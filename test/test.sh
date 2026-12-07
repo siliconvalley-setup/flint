@@ -115,9 +115,9 @@ sh hooks/flint-style.sh UserPromptSubmit | "$PY" -c 'import json,sys; sys.exit(j
 ck $? "12 per-turn anchor = flint-submit.md"
 cmp -s flint.md flint-submit.md; ck $? "12b flint-submit.md = flint.md"
 
-# 13a: character budget. Claude Code caps hook output
-# strings (additionalContext AND plain stdout) at 10,000 CHARACTERS, and past
-# that swaps the text for a preview + file path. The ruleset would reach the
+# 13a: character budget. Claude Code caps hook output strings
+# (additionalContext AND plain stdout) at 10,000 CHARACTERS, and past that
+# swaps the text for a preview + file path. The ruleset would reach the
 # model as a pointer, with no FLINT HOOK ERROR — invariant #4 only covers a
 # missing file, not one the platform swallows.
 #
