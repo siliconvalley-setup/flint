@@ -9,6 +9,7 @@ which also pulls each external source. Updating = `git pull` + re-run.
     install.py               install (or re-point after a clone move)
     install.py --uninstall   remove exactly what flint added (installed
                              plugins stay), nothing else
+    install.py --help, -h    print this command list, change nothing
 
 Config dir: $CLAUDE_CONFIG_DIR, default ~/.claude. What flint wrote is kept in
 <config dir>/.flint-state.json: the next run prunes what flint no longer ships,
@@ -665,8 +666,19 @@ def install(cfg, state):
              '\n'.join('  {} -> {}'.format(p.name, os.readlink(str(p))) for p in shadowed))
 
 
+def usage():
+    return 'usage:\n' + '\n'.join(l for l in __doc__.splitlines() if l.startswith('    '))
+
+
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
+    for arg in args:
+        if arg in ('--help', '-h'):
+            print(usage())
+            return 0
+        if arg != '--uninstall':
+            print('flint install: unknown argument {}\n{}'.format(arg, usage()), file=sys.stderr)
+            return 2
     removing = '--uninstall' in args
     if not removing and not (ROOT / 'settings.json').is_file():
         sys.exit('flint install: settings.json not found in {} — run from the clone'
