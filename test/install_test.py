@@ -151,9 +151,9 @@ def test_what_flint_stops_shipping_leaves_the_config_dir():
         assert cfg['fallbackModel'] == ['opus']        # the user's value stays
 
 
-
-def test_install_over_the_pre_208_settings_drops_what_flint_stopped_forcing():
-    """The live machine: state from the forced keys and fallback before epic #208."""
+def test_an_upgrade_prunes_the_keys_flint_stopped_forcing():
+    """An install from the settings before epic #208 (the live machine), then
+    one from this repo: what flint forced and no longer ships leaves."""
     with tempfile.TemporaryDirectory() as d:
         clone = make_clone(d)
         cfg_dir = Path(d) / 'cfg'
@@ -169,7 +169,7 @@ def test_install_over_the_pre_208_settings_drops_what_flint_stopped_forcing():
         (clone / 'settings.defaults.json').write_text(json.dumps(defaults))
         assert run_cli(cfg_dir, root=clone).returncode == 0
 
-        assert run_cli(cfg_dir).returncode == 0
+        assert run_cli(cfg_dir).returncode == 0         # this repo's settings
         cfg = read_settings(cfg_dir)
         assert not {'ListAgents', 'ExitPlanMode'} & set(cfg['permissions']['deny'])
         assert 'enableAllProjectMcpServers' not in cfg
@@ -177,6 +177,7 @@ def test_install_over_the_pre_208_settings_drops_what_flint_stopped_forcing():
         assert not {'agents-md@builtin', 'cc-plugin-agents-md@builtin'} & set(cfg['enabledPlugins'])
         assert cfg['autoUpdatesChannel'] == 'stable'
         assert cfg['fallbackModel'] == ['sonnet']      # flint's old default, so flint's to change
+
 
 def test_a_users_own_file_is_never_replaced_by_a_link():
     with tempfile.TemporaryDirectory() as d:
