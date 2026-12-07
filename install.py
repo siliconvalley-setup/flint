@@ -15,18 +15,21 @@ Config dir: $CLAUDE_CONFIG_DIR, default ~/.claude. What flint wrote is kept in
 and --uninstall removes exactly that. Both strip old flint style-hook entries
 from settings.json. Windows is unsupported: there both only strip those entries.
 """
+import sys
+
+# Above the pathlib import (3.4+): Python 3.0-3.3 gets this message, not an
+# ImportError. Python 2 fails to parse this file; install.sh gates it.
+if sys.version_info < (3, 7):
+    sys.exit('flint install: needs Python 3.7+')
+
 import json
 import os
 import re
 import shutil
 import subprocess
-import sys
 import tarfile
 import tempfile
 from pathlib import Path
-
-if sys.version_info < (3, 7):
-    sys.exit('flint install: needs Python 3.7+')
 
 ROOT = Path(__file__).resolve().parent
 # Identifies an old flint style-hook entry (removed, ADR 0011) in any clone

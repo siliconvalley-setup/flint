@@ -9,7 +9,7 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:26:14Z }
 
 # Installer (`install.py` via `install.sh`)
 
-Applies config to `$CLAUDE_CONFIG_DIR` (default `~/.claude`). Idempotent. Needs Python 3 + git on PATH; npm (`@reallroboto/qb` skill) and `claude` (plugins) optional: run warns, re-run completes. Clone must stay: everything points at it. `"${FLINT}"` in settings string = clone path.
+Applies config to `$CLAUDE_CONFIG_DIR` (default `~/.claude`). Idempotent. Needs Python 3.7+ + git on PATH (`install.sh` checks the version before it starts `install.py`); npm (`@reallroboto/qb` skill) and `claude` (plugins) optional: run warns, re-run completes. Clone must stay: everything points at it. `"${FLINT}"` in settings string = clone path.
 
 ## What lands where
 

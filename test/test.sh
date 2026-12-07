@@ -35,6 +35,22 @@ grep -qF "200k/1000k (0%)" "$FX/sl.out"; ck $? "10f statusline used_percentage 0
 sl '{"context_window":{"total_input_tokens":199999,"context_window_size":1000000,"used_percentage":50}}' > "$FX/sl.out"
 grep -qF "199k/400k (50%)" "$FX/sl.out"; ck $? "10f statusline derived window rounds to 1k"
 
+# 10g: installer wrapper version gate. Stub python3 alone on PATH: its `-c`
+# probe exits $STUB_RC (1 = older than 3.7), a script run logs its args.
+PYB="$FX/pybin"; mkdir -p "$PYB"
+ln -s "$(command -v dirname)" "$PYB/dirname" 2>/dev/null || cp "$(command -v dirname)" "$PYB/dirname"
+cat > "$PYB/python3" <<'EOF'
+#!/bin/sh
+[ "$1" = -c ] && exit "$STUB_RC"
+echo "$*" > "$STUB_LOG"
+EOF
+chmod +x "$PYB/python3"
+env -i PATH="$PYB" STUB_RC=1 STUB_LOG="$FX/py.log" /bin/sh install.sh 2> "$FX/py.err"; RC=$?
+[ "$RC" -eq 1 ] && [ "$(cat "$FX/py.err")" = 'flint install: needs Python 3.7+' ] && [ ! -e "$FX/py.log" ]
+ck $? "10g installer wrapper: python < 3.7 -> version message, exit 1, install.py not run"
+env -i PATH="$PYB" STUB_RC=0 STUB_LOG="$FX/py.log" /bin/sh install.sh --uninstall
+[ "$(cat "$FX/py.log")" = "$(pwd -P)/install.py --uninstall" ]; ck $? "10g installer wrapper: python 3.7+ -> runs install.py with args"
+
 # 11: installer seam tests
 "$PY" test/install_test.py | grep -q '^PASS$'; ck $? "11 installer suite"
 
