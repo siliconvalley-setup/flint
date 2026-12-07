@@ -641,8 +641,7 @@ def install(cfg, state):
         [(config_dir() / kind / name, src) for kind, name, src in link_sources()]
         + plugin_links, old_links)
     remove_links({l: t for l, t in old_links.items() if l not in new_state['links']})
-    # A user's link at a flint skill path (e.g. to ~/.agents/skills/) shadows it:
-    # named in one block at the end of the run; anything else warns here.
+    # A shadowed skill silently loads the user's copy: say so last, where it is read.
     shadowed = sorted((p for p in held if p.parent == config_dir() / 'skills' and p.is_symlink()),
                       key=lambda p: p.name)
     for p in held:
