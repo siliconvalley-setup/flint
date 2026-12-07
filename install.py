@@ -293,8 +293,9 @@ def write_agy_plugin(dst, root=ROOT):
 
 
 # ── OpenCode target: CLI, TUI and desktop share one service (ADR 0015) ────────
-# flint writes two `instructions` entries in the global plain-JSON config and
-# one link per skill in <root>/skills/, which outranks ~/.agents/skills/.
+# flint writes two `instructions` entries and OPENCODE_KEYS (where absent) in the
+# global plain-JSON config, and one link per skill in <root>/skills/, which
+# outranks ~/.agents/skills/.
 # Never written: opencode.jsonc, cli.json, service.json, AGENTS.md, plugins/.
 def opencode_root():
     """OpenCode's global config dir, resolved as OpenCode resolves it."""
@@ -305,6 +306,11 @@ def opencode_root():
 def opencode_entries(root=ROOT):
     """The rules as one glob (a new rule is live without a reinstall), and the style."""
     return [(root / 'rules').as_posix() + '/*.md', (root / 'output-styles' / 'acf.md').as_posix()]
+
+
+# Set only where absent. automations = env.sh CLAUDE_CODE_DISABLE_CRON=1 (OpenCode 2.4.4
+# runs prompts and commands on timers, cron or MCP push events by default).
+OPENCODE_KEYS = {'automations': False}
 
 
 def opencode_pairs(root, sources):
@@ -336,9 +342,14 @@ def _items(text, i):
     return out
 
 
+def _top(text):
+    """The members of the JSON object text."""
+    return _items(text, _WS.match(text).end())
+
+
 def _member(text, key):
     """(top-level members, index of key's last member or None, its list items)."""
-    top = _items(text, _WS.match(text).end())
+    top = _top(text)
     found = [n for n, t in enumerate(top) if t[0] == key]     # last wins, as in json.loads
     return (top, found[-1], _items(text, top[found[-1]][2])) if found else (top, None, [])
 
@@ -396,6 +407,34 @@ def apply_list_entries(text, key, entries, prev, owns_key=False):
     return text, added, owns_key
 
 
+def _holds(cfg, key, value):
+    """cfg[key] is value, type included (JSON false is not 0)."""
+    return key in cfg and json.dumps(cfg[key]) == json.dumps(value)
+
+
+def apply_keys(text, keys, prev):
+    """Edit the JSON object text ('' = no file): set each of keys where
+    absent, after the user's members. A key flint set last run (prev) stays
+    flint's while it holds flint's value; one flint stops shipping goes. A
+    user value is never touched. Returns (text, {key: value} flint owns)."""
+    held, owned = json.loads(text) if text else {}, {}
+    for key, value in prev.items():
+        if _holds(held, key, value):
+            if _holds(keys, key, value):
+                owned[key] = value
+            else:
+                top = _top(text)
+                text = _cut(text, top, max(n for n, t in enumerate(top) if t[0] == key))
+                held = json.loads(text)
+    for key, value in keys.items():
+        if key not in held:
+            text = text or '{}\n'
+            text = _append(text, _top(text), text.index('{'),
+                           '{}: {}'.format(json.dumps(key), json.dumps(value)))
+            owned[key] = value
+    return text, owned
+
+
 def opencode_configs(prev, path):
     """{opencode.json: text, '' when absent} for path (the detected root's,
     or None) and each file the last run wrote. Each is checked first: an
@@ -408,24 +447,28 @@ def opencode_configs(prev, path):
 
 
 def plan_opencode(texts, entries, prev):
-    """Hold entries[path] in each config, none in the others. Returns ({path:
-    new text, or None = delete}, the state record {path: {"created": bool,
-    "instructions": [...], "created_key": bool}}). A file flint created goes
-    when removal leaves {}."""
+    """Hold entries[path] and OPENCODE_KEYS in each config with entries, none
+    in the others. Returns ({path: new text, or None = delete}, the state
+    record {path: {"created": bool, "instructions": [...], "created_key":
+    bool, "keys": {key: value}}}). A file flint created goes when removal
+    leaves {}."""
     writes, record = {}, {}
     for p, text in texts.items():
         rec = prev.get(p, {})
         created = rec.get('created', False) if text else True
-        new, added, owns_key = apply_list_entries(text, 'instructions', entries.get(p, []),
+        # Keys first: flint's own `instructions` key is re-appended each run, so it stays last.
+        new, keys = apply_keys(text, OPENCODE_KEYS if p in entries else {}, rec.get('keys', {}))
+        new, added, owns_key = apply_list_entries(new, 'instructions', entries.get(p, []),
                                                   rec.get('instructions', []),
                                                   rec.get('created_key', False))
         if added is None:
             warn('{}: `instructions` is not a list; left as is'.format(p))
-            continue
+            added = []
         if new != text:
             writes[p] = None if created and json.loads(new) == {} else new
-        if added:
-            record[p] = {'created': created, 'instructions': added, 'created_key': owns_key}
+        if added or keys:
+            record[p] = {'created': created, 'instructions': added, 'created_key': owns_key,
+                         'keys': keys}
     return writes, record
 
 

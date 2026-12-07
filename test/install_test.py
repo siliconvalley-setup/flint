@@ -275,6 +275,7 @@ def test_env_sh_reaches_settings_env_and_a_plain_shell():
         assert env['CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION'] == 'false'
         assert env['DISABLE_TELEMETRY'] == '1'
         assert env['CLAUDE_CODE_FORK_SUBAGENT'] == '0'
+        assert env['ANTIGRAVITY_DISABLE_EMBEDDED_RIPGREP'] == 'true'   # agy: system rg (#249)
         # Claude Code defaults: auto-compact, subagent auto-background, MCP description
         # limits, the dangerous-rm prompt (epic #208); updates (DISABLE_UPDATES, dropped earlier).
         for gone in ('DISABLE_AUTO_COMPACT', 'CLAUDE_AUTO_BACKGROUND_TASKS',
@@ -1061,8 +1062,9 @@ def test_opencode_gets_the_rules_glob_and_the_style_after_the_users_entries():
         r = run_cli(Path(d) / 'cfg', root=clone, home=home)
         assert r.returncode == 0, r.stderr
         cfg = json.loads((root / 'opencode.json').read_text())
-        assert cfg == dict(mine, instructions=mine['instructions'] + flint_instructions(clone))
-        assert list(cfg) == list(mine)                          # key order kept
+        assert cfg == dict(mine, instructions=mine['instructions'] + flint_instructions(clone),
+                           automations=False)
+        assert list(cfg) == list(mine) + ['automations']        # key order kept
 
 
 def test_an_entry_the_user_lists_already_stays_theirs():
@@ -1087,7 +1089,9 @@ def test_opencode_second_run_writes_nothing_and_uninstall_restores_the_users_fil
         assert run_cli(cfg, root=clone, home=home).returncode == 0
         state = json.loads((cfg / '.flint-state.json').read_text())
         assert state['list_entries'] == {str(root / 'opencode.json'): {
-            'created': False, 'instructions': flint_instructions(clone), 'created_key': False}}
+            'created': False, 'instructions': flint_instructions(clone), 'created_key': False,
+            'keys': {'automations': False}}}
+        assert json.loads((root / 'opencode.json').read_text())['automations'] is False
         first = (snapshot(root), snapshot(cfg), {p: p.stat().st_mtime_ns for p in root.rglob('*')})
         assert run_cli(cfg, root=clone, home=home).returncode == 0
         assert (snapshot(root), snapshot(cfg),
@@ -1120,7 +1124,8 @@ def test_opencode_keeps_the_users_bytes_and_uninstall_restores_them():
             first = f.read_bytes()
             assert json.loads(first)['instructions'] == theirs + flint_instructions(clone), text
             if '\r' in text:        # their lines, indent and escapes stay; flint's use their separator
-                assert first.endswith(text[text.index('\r\n    ],'):].encode('utf-8')), first
+                assert first.endswith(text[text.index('\r\n    ],'):-3].encode('utf-8')
+                                      + b',\r\n    "automations": false\r\n}'), first
                 assert b'"a.md",\r\n        "' + str(clone).encode() in first, first
             assert run_cli(cfg, root=clone, home=home).returncode == 0, text
             assert f.read_bytes() == first, text
@@ -1146,7 +1151,8 @@ def test_a_linked_private_opencode_json_stays_a_link_and_private():
         assert real.read_text() == '{"provider": {"x": {"options": {"apiKey": "k"}}}}'
         real.unlink()                                            # a dangling link: flint
         assert run_cli(cfg, root=clone, home=home).returncode == 0   # creates its target
-        assert json.loads(real.read_text()) == {'instructions': flint_instructions(clone)}
+        assert json.loads(real.read_text()) == {'automations': False,
+                                                'instructions': flint_instructions(clone)}
         assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
         assert os.readlink(str(root / 'opencode.json')) == str(real) and not real.exists()
 
@@ -1174,13 +1180,53 @@ def test_an_entry_the_user_adds_after_flints_keeps_its_order():
         assert json.loads(f.read_text()) == {'instructions': ['u.md', 'v.md']}
 
 
+def test_a_users_automations_value_is_kept_and_never_flints():
+    for text in ('{"automations": true}', '{"automations": false}'):
+        with tempfile.TemporaryDirectory() as d:
+            clone, (home, root) = make_clone(d).resolve(), opencode_home(d)
+            cfg, f = Path(d) / 'cfg', root / 'opencode.json'
+            f.write_text(text)
+            assert run_cli(cfg, root=clone, home=home).returncode == 0
+            assert json.loads(f.read_text())['automations'] is json.loads(text)['automations']
+            state = json.loads((cfg / '.flint-state.json').read_text())
+            assert state['list_entries'][str(f)]['keys'] == {}, text
+            assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
+            assert f.read_text() == text
+    with tempfile.TemporaryDirectory() as d:     # flint's value, turned on by the user: theirs
+        clone, (home, root) = make_clone(d).resolve(), opencode_home(d)
+        cfg, f = Path(d) / 'cfg', root / 'opencode.json'
+        f.write_text('{"model": "a/b"}')
+        assert run_cli(cfg, root=clone, home=home).returncode == 0
+        f.write_text(f.read_text().replace('"automations": false', '"automations": true'))
+        assert run_cli(cfg, root=clone, home=home).returncode == 0
+        assert json.loads(f.read_text())['automations'] is True
+        assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
+        assert f.read_text() == '{"model": "a/b", "automations": true}'
+
+
+def test_a_key_flint_stops_setting_leaves_opencode_json():
+    text = '{\n  "model": "a/b"\n}\n'
+    mine, owned = install.apply_keys(text, {'automations': False}, {})
+    assert mine == '{\n  "model": "a/b",\n  "automations": false\n}\n' and owned == {'automations': False}
+    assert install.apply_keys(mine, {}, owned) == (text, {})
+
+
+def test_an_install_from_before_automations_settles_in_one_run():
+    flint = flint_instructions(Path('/c'))
+    old = '{"model": "a/b", "instructions": %s}' % json.dumps(flint)    # flint's own key, last
+    prev = {'f': {'created': False, 'instructions': flint, 'created_key': True}}
+    writes, record = install.plan_opencode({'f': old}, {'f': flint}, prev)
+    assert writes['f'] == '{"model": "a/b", "automations": false, "instructions": %s}' % json.dumps(flint)
+    assert install.plan_opencode({'f': writes['f']}, {'f': flint}, record) == ({}, record)
+
+
 def test_opencode_json_flint_created_goes_with_uninstall():
     with tempfile.TemporaryDirectory() as d:
         clone, (home, root) = make_clone(d).resolve(), opencode_home(d)
         cfg = Path(d) / 'cfg'
         assert run_cli(cfg, root=clone, home=home).returncode == 0
         assert json.loads((root / 'opencode.json').read_text()) == \
-            {'instructions': flint_instructions(clone)}
+            {'automations': False, 'instructions': flint_instructions(clone)}
         state = json.loads((cfg / '.flint-state.json').read_text())
         assert state['list_entries'][str(root / 'opencode.json')]['created'] is True
         assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
@@ -1287,10 +1333,13 @@ def test_a_non_list_instructions_is_the_users_and_stays():
     with tempfile.TemporaryDirectory() as d:
         clone, (home, root) = make_clone(d).resolve(), opencode_home(d)
         (root / 'opencode.json').write_text('{"instructions": "x.md"}')
-        r = run_cli(Path(d) / 'cfg', root=clone, home=home)
+        cfg = Path(d) / 'cfg'
+        r = run_cli(cfg, root=clone, home=home)
         assert r.returncode == 0, r.stderr
-        assert (root / 'opencode.json').read_text() == '{"instructions": "x.md"}'
+        assert (root / 'opencode.json').read_text() == '{"instructions": "x.md", "automations": false}'
         assert '`instructions` is not a list' in r.stderr
+        assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
+        assert (root / 'opencode.json').read_text() == '{"instructions": "x.md"}'
 
 
 def test_windows_writes_nothing_for_opencode():

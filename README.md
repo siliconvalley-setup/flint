@@ -2,7 +2,7 @@
 
 Operator's agent config (Claude Code, Antigravity, OpenCode) in one repo — skills, agents, rules, output styles, settings policy, plugins, mods, statusline, env — laid out like `~/.claude`, applied by one idempotent `./install.sh`.
 
-Targets ([ADR 0015](docs/adr/0015-multi-product-targets.md)): Claude Code (CLI, Desktop Code tab) always; Antigravity (`agy`, App, IDE) when installed: flint rules and the ACF style as an always-on flint plugin, off with `agy plugin disable flint`; flint skills under their plain names. OpenCode (CLI, TUI, desktop) when its config root exists: flint rules and the ACF style as two `instructions` entries in `opencode.json`, flint skills linked into its `skills/`.
+Targets ([ADR 0015](docs/adr/0015-multi-product-targets.md)): Claude Code (CLI, Desktop Code tab) always; Antigravity (`agy`, App, IDE) when installed: flint rules and the ACF style as an always-on flint plugin, off with `agy plugin disable flint`; flint skills under their plain names. OpenCode (CLI, TUI, desktop) when its config root exists: flint rules and the ACF style as two `instructions` entries in `opencode.json`, plus `"automations": false` where the key is absent; flint skills linked into its `skills/`.
 
 macOS/Linux. Windows is unsupported: there the installer only removes old flint hook entries.
 
