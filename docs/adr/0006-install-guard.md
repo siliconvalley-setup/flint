@@ -42,9 +42,13 @@ Date: 2026-11-11 · Status: accepted · Issue: #108
 ## Limits
 
 - Text classifier, not a shell parser: installs inside scripts, `bash -c` or `xargs` run ungated. Courtesy gate, not a security boundary.
-- Agent can type the prefix without a yes. No technical stop.
+- Agent can type the prefix without a yes. No technical stop in `bypassPermissions`; in `auto` (default since #217) the classifier judges the rerun ([ADR 0013](./0013-auto-permission-mode.md)).
 - On doubt, the command runs. A hook that throws is skipped (fail-open).
 
 ## Amendment 2026-12-07
 
 `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS` removed from `env.sh` (#210, epic #208 item 15): the dangerous-`rm` prompt is back in `bypassPermissions` sessions. Decision 1 removed; Decision 2 no longer required (its install-test asserts stay as a record of today's settings; drop one when a rule is wanted). Limits removed: "Desktop app sessions ignore the var", "Dangerous `rm` commands run with no prompt in main sessions". The Context above is history. A running process keeps the var until restart.
+
+## Amendment 2026-12-07 (#217)
+
+`auto` is the default permission mode. In an `epic-ticket`, a `FLINT_INSTALL_OK=1` rerun after a yes written in the ticket body seldom passes the classifier; the operator adds the package on the default branch instead. Trial numbers: [ADR 0013](./0013-auto-permission-mode.md).

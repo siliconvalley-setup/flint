@@ -64,7 +64,7 @@ Prompt files sit in `~/.claude/skills/local-delegate/prompts/`.
 
 ## Why the flags
 
-flint defaults to `bypassPermissions`, and T1 feeds untrusted web text to a weak model.
+flint defaults to `auto` (a classifier judges each call; no fixed tool list), and T1 feeds untrusted web text to a weak model.
 
 - `--tools=Read,Grep,Glob`: no Bash, Write, Edit or web. Any Bash pattern admits write flags (`git diff --output=`, `firecrawl scrape -o`).
 - `--restricted`: ignores settings files, confines file tools to cwd `<dir>`.

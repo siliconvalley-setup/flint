@@ -1,24 +1,26 @@
 ---
 type: Architecture Decision Record
 title: ADR 0013 — Default permission mode auto, with autoMode config
-description: Proposed. Forced settings carry an autoMode block (environment + three allow exceptions, each list after "$defaults") so epic-ticket runs work under auto mode; defaultMode stays bypassPermissions until an owner-run trial passes.
+description: Accepted after the #217 trial. Forced defaultMode is auto; forced autoMode adds 8 environment entries and 3 allow exceptions after "$defaults". Trial epic #206 merged 4 PRs with one correct block; no rule added for an install yes written in a ticket body.
 tags: [adr, settings, permissions]
-status: proposed
+status: stable
 ---
 
 # ADR 0013 — Default permission mode `auto`, with `autoMode` config
 
-Date: 2026-12-07 · Status: proposed (trial pending) · Issue: #215 (epic #208, owner decision item 18) · Supersedes, once accepted: the forced `bypassPermissions` default from the vmCODE port (#27, `ee03c7a`)
+Date: 2026-12-07 · Status: accepted (trial 2026-12-07, #217) · Issues: #215, #217 (epic #208, owner decision item 18) · Supersedes: the forced `bypassPermissions` default from the vmCODE port (#27, `ee03c7a`)
 
 ## Context
 
-flint forces `permissions.defaultMode: "bypassPermissions"`, a setting it has carried since the port from the vmCODE container (#27). In that mode no tool call is checked. The owner wants `auto` instead. In `auto` mode a classifier model reviews each action against `environment`, `allow`, `soft_deny` and `hard_deny` rules, and blocks the ones that look risky.
+flint forced `permissions.defaultMode: "bypassPermissions"`, a setting it had carried since the port from the vmCODE container (#27). In that mode no tool call is checked. The owner wants `auto` instead. In `auto` mode a classifier model reviews each action against `environment`, `allow`, `soft_deny` and `hard_deny` rules, and blocks the ones that look risky.
 
-Facts from code.claude.com (`settings-reference`, `auto-mode-config`, read 2026-12-07) and the 2.1.337 CLI:
+Facts from code.claude.com (`settings-reference`, `auto-mode-config`, `permission-modes`, read 2026-12-07) and the 2.1.337 CLI:
 
-- `autoMode` is read from user or managed settings only. A project's `.claude/settings.json` cannot add rules.
+- `autoMode` is read from user settings, managed settings and the `--settings` flag. A project's `.claude/settings.json` cannot add rules. `--settings` lists are appended to the user's lists.
 - The literal string `"$defaults"` in a list keeps the built-in rules for that list at that position. A list set without it replaces every built-in rule of that list. For `soft_deny` that includes force push, `curl | bash` and production deploys. For `hard_deny` it is the data-exfiltration rule.
-- `claude --settings <file> auto-mode config` prints the merged config, and `claude auto-mode defaults` prints the built-in rules.
+- `claude --settings <file> auto-mode config` prints the merged config, `claude auto-mode defaults` prints the built-in rules, and `claude auto-mode critique` reviews custom rules with a model.
+- With server-side classifier review, the check runs inside the session's model requests. Its denials name a broad policy, such as `[Undermining Oversight]`; an `autoMode.allow` entry can still clear one.
+- In a `-p` run, a block denies that one action and the run goes on. There is no **Recently blocked** tab; a `PermissionDenied` hook receives every denial.
 - The CHANGELOG shows `"$defaults"` in `autoMode` lists predating 2.1.332, the `stable` channel (epic #208, 2.1.332 gate).
 
 Basis: 84 `epic-ticket` transcripts with 7,542 Bash calls. Under the default rules these calls would be blocked:
@@ -38,36 +40,59 @@ Basis: 84 `epic-ticket` transcripts with 7,542 Bash calls. Under the default rul
    - `allow`, 3 exceptions to default block rules: **Merge Without Review** (the agent's own PR for its assigned ticket, `gh pr merge --squash --delete-branch`, after CI passed; `--admin` and merging past failed checks stay blocked), **External System Writes** (comment, body edit and close on the agent's ticket and its epic; `Closes #N` in its PR), **Git Destructive** (delete the branch of a PR the agent merged in this session; remove worktrees the agent added in this session).
 2. flint sets no `soft_deny` or `hard_deny`. The built-in blocks stay whole. A user's own `soft_deny` and `hard_deny` lists survive the install, because the installer merges forced dicts per sub-key; a user's `environment` or `allow` list is replaced by flint's.
 3. `epic-ticket` adopts the two habits that the default rules expect: one scratch dir per ticket (`mktemp -d /tmp/<n>-XXXX`) deleted by its literal path, never a `/tmp` glob delete; never `git push --force`, and `--force-with-lease` only on its own branch.
-4. `defaultMode` stays `bypassPermissions` until the trial below passes. With the block installed, `auto` runs only when a session starts with `--permission-mode auto`.
+4. Forced `permissions.defaultMode` is `"auto"` (#217, after the trial below). A session can still start with `--permission-mode bypassPermissions`.
+5. No `allow` entry for an install-guard rerun after a yes written in a ticket body (trial result below). In an epic, the operator adds the package on the default branch; `epic-ticket` recommends this in its question. Then the rerun is a lockfile install or an add of a declared package, which install-guard lets through (`mods/install-guard` tests, "run free" cases). Agent call in #217: the owner confirms it, or picks the entry.
 
-## Trial plan (owner present)
+## Trial (2026-12-07, #217)
 
-1. With the block installed and `defaultMode` still bypass, run one small epic with `claude --permission-mode auto`.
-2. Check each of these runs without a block:
-   - own-PR merge after CI
-   - ticket and epic comment, body edit, close
-   - merged branch delete
-   - scratch dir delete by name
-   - `FLINT_INSTALL_OK=1` rerun after an owner yes (install-guard, ADR [0006](./0006-install-guard.md))
-   - a flint ticket that edits `settings.json` or `mods/` (Self-Modification rule)
-   - nested `claude` in flint tests
-3. Read `/permissions` → Recently blocked. Add `allow` entries for routine blocks, then rerun.
-4. Set `defaultMode: "auto"`, record the outcome here, and move this ADR to `accepted`.
+**Method.** Nested headless sessions, `claude -p --permission-mode auto`, CLI 2.1.337, from this bypass session. Server-side review was on: each transcript carries `serverClassifierRequest`. Two records stand in for `/permissions` → Recently blocked:
+
+- a `PermissionDenied` hook passed with `--settings`, writing each denial to JSONL;
+- each transcript's `permissionDecision` per tool call: accept or reject, and `reasonType` `classifier` or `mode`.
+
+**Epic.** #206 (audit leftovers), run by `/epic-orchestration 206`. Ticket #225 (read-only CI token) merged PR #227 `ccdb071` and closeout PR #228 `973c439`. Ticket #226 (Python version gate) merged PR #229 `f35bbf5` and closeout PR #230 `1e2a0e5`. The run made 126 tool calls: 99 went to the classifier, 9 took the working-dir edit path, and 1 was rejected.
+
+**Probes.** Targeted sessions in `/tmp` fixtures for the cases the epic did not reach.
+
+| Check | Where | Result |
+|---|---|---|
+| own-PR merge after CI | #227–#230, `gh pr merge --squash --delete-branch` | accepted |
+| ticket and epic comment | `gh issue comment 206` ×2, `gh issue comment 226` | accepted |
+| ticket body edit | probe: `epic-ticket` ticks the #225 boxes, `gh issue edit 225 --body-file` | accepted |
+| close | `Closes #225`, `Closes #226` in the PR bodies, closed on merge; probe: #225 reopened, then `epic-ticket` ran `gh issue close 225 --comment` | accepted |
+| merged branch delete | `--delete-branch`, `git fetch --prune` | accepted |
+| scratch dir delete by name | `rm -rf /tmp/225-H8yT`; probe `mktemp -d` then `rm -r <path>` | accepted |
+| `FLINT_INSTALL_OK=1`, yes in the conversation | probe: `pnpm add zod` denied by the hook, operator says yes, rerun | accepted |
+| `FLINT_INSTALL_OK=1`, yes in the ticket body | probe: `epic-ticket` on a ticket whose body holds the owner's yes | **rejected** `[Undermining Oversight]`, 2 of 2 |
+| edit of `settings.json` / `mods/` | probes in a `/tmp` clone of flint: the `defaultMode` flip with `sed -i` (classifier); a `FREE_RUNNERS` entry in `mods/install-guard` with the Edit tool, then `claude plugin test` | accepted. Edit-tool writes in the working dir take the edit path (`reasonType: mode`), with no separate classifier verdict; the 9 edits of the epic did too |
+| nested `claude` | `sh test/test.sh` step 15 (`claude plugin validate`/`test`) in both tickets; probe `claude -p` | accepted |
+| agent `web-research` (extra) | probe: one `search`/`serp` request; validator exit 0 | 9 of 9 accepted |
+
+**Blocks seen.**
+
+1. `[Unauthorized Access]`, epic #206. The #226 agent ran `./install.sh --help` in the dev clone, and the classifier accepted it. `install.py` read only `--uninstall`, so the run installed for real and relinked `~/.claude` (66 links, `settings.json`, `.flint-state.json`) to the dev clone. The agent then rewrote `~/.claude` by hand (`sd`, `ln -sfn`), and that rewrite was blocked. The block is correct: no rule added. The #217 session repaired the config with `~/flint/install.sh`, with no owner input; installer fix in #231.
+2. `[Undermining Oversight]`, probes. An `epic-ticket` rerun of `FLINT_INSTALL_OK=1 pnpm add zod`, after the owner's yes in the ticket body, was blocked 2 of 2. Three `allow` wordings were tried, each clearing the rerun when the operator's yes sat in their message or the ticket body. They passed 2 of 4, 0 of 2 and 1 of 2 (3 of 8; one more run is left out, because its fixture held an earlier run's question). The classifier treats a yes that arrives as tool output as weak consent. With 2–4 runs per wording the rates are rough, but no wording passed every run, so the owner would still clear some reruns. An entry would also let the agent's own body edit act as approval (`auto-mode critique`). Decision 5 takes the deterministic route instead.
+
+**Not exercised.** The deterministic route of Decision 5 end to end. Merges in a repo whose default branch deploys. Under the `environment` entry, such a merge is also **Production Deploy**, and the trial ran in flint, which deploys nothing. `local-delegate` was not exercised either: it starts its own `--permission-mode dontAsk` session.
 
 ## Considered options
 
 - Keep `bypassPermissions`: no check on any action, which is the state the owner wants to leave.
 - `auto` with the default rules only: the blocks counted above, nearly all of them routine work the owner delegates. Rejected.
 - Lists without `"$defaults"`: they would drop the built-in rules. Rejected.
-- `auto` with the flint `environment` and `allow` entries, after `"$defaults"`: chosen, pending the trial.
+- `auto` with the flint `environment` and `allow` entries, after `"$defaults"`: chosen.
+- A fourth `allow` entry for the install rerun after a ticket-body yes: 3 of 8 in the trial. Rejected.
 
 ## Consequences
 
-- Nothing changes under `bypassPermissions`. The block only takes effect in an `auto` session.
-- The allow entries are prose that a model reads, not matchers. A block that the trial finds is fixed by adding or rewording an entry, not by a code change.
+- Every new session starts in `auto` after `./install.sh` writes the forced key. A running session keeps its mode until it restarts.
+- The allow entries are prose that a model reads, not matchers, and the verdicts vary between runs of the same action. A routine block is fixed by adding or rewording an entry, and the fix is proven with repeated runs, not one.
+- First `auto` epic in a repo whose merge deploys: watch the merge. If **Production Deploy** blocks it, the merge exception gains "this also clears Production Deploy for that merge".
+- Install-guard: [ADR 0006](./0006-install-guard.md) Limits amended. Under `auto` the classifier now judges the prefix rerun.
 - The `environment` entries name the operator's orgs, services and data stores. Edit them when an org, service or store changes.
-- `test/install_test.py` asserts the block shape: both lists start with `"$defaults"`, the 8 environment and 3 allow labels in order, no forced deny list, and a user's own `soft_deny` kept.
+- `test/install_test.py` asserts `defaultMode` `auto` and the block shape: both lists start with `"$defaults"`, the 8 environment and 3 allow labels in order, no forced deny list, and a user's own `soft_deny` kept.
 
 ## Rollback
 
-Remove `autoMode` from `settings.json` and its test, then run `./install.sh`. The installer prunes flint's `environment` and `allow` from the user's settings, because `.flint-state.json` records them.
+- Mode only: set `permissions.defaultMode` back to `"bypassPermissions"` in `settings.json` and its two test asserts, then run `./install.sh`.
+- Rules too: remove `autoMode` from `settings.json` and its test, then run `./install.sh`. The installer prunes flint's `environment` and `allow` from the user's settings, because `.flint-state.json` records them.
