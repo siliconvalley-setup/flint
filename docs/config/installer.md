@@ -51,9 +51,9 @@ Plus:
 | other machine | `git pull && ./install.sh` |
 | shell tools outside Claude | `. ~/flint/env.sh` in shell rc |
 
-## Uninstall
+## Uninstall and arguments
 
-`./install.sh --uninstall` (or `python3 uninstall.py`): removes exactly what flint added. Installed plugins stay. `--uninstall` = only user switch; any other argument (`--help` too) is ignored and runs a full install into the real config dir.
+`./install.sh --uninstall` (or `python3 uninstall.py`): removes exactly what flint added. Installed plugins stay. `--help` or `-h` prints the command list (stdout, exit 0). Any other argument: `flint install: unknown argument <arg>` plus the list on stderr, exit 2. Both write nothing.
 
 ## Test seams
 

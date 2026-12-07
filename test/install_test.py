@@ -146,6 +146,31 @@ def test_uninstall_leaves_only_what_was_there_before():
         assert sorted(snapshot(d)) == ['settings.json']
 
 
+def test_help_prints_usage_and_touches_nothing():
+    for flag in ('--help', '-h'):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'settings.json').write_text('{"model": "sonnet"}')
+            before = snapshot(d)
+            r = run_cli(d, flag)
+            assert r.returncode == 0, flag
+            assert 'install.py --uninstall' in r.stdout, flag
+            assert r.stderr == '', flag
+            assert snapshot(d) == before, flag
+
+
+def test_an_unknown_argument_exits_2_and_touches_nothing():
+    for args in (('--bogus',), ('--uninstall', 'x')):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'settings.json').write_text('{"model": "sonnet"}')
+            before = snapshot(d)
+            r = run_cli(d, *args)
+            assert r.returncode == 2, args
+            assert r.stderr.startswith('flint install: unknown argument {}\n'.format(args[-1])), args
+            assert 'install.py --uninstall' in r.stderr, args
+            assert r.stdout == '', args
+            assert snapshot(d) == before, args
+
+
 def test_what_flint_stops_shipping_leaves_the_config_dir():
     with tempfile.TemporaryDirectory() as d:
         clone = make_clone(d)
