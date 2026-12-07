@@ -19,6 +19,25 @@
       "ExitWorktree"
     ]
   },
+  "autoMode": {
+    "environment": [
+      "$defaults",
+      "Organization: one operator's own businesses (Cecilio Books, Partenza, Silicon Valley setup). Claude Code does software development and site operations, mostly through autonomous epic-ticket subagents that implement, review, merge and close out one GitHub issue each.",
+      "Source control: the GitHub orgs siliconvalley-setup, ceciliobooks, realroboto, partenzaco, deboracecilio and 1cecilio, and every repo under them, belong to the operator.",
+      "Repository visibility: siliconvalley-setup/flint and the siliconvalley-setup CLI repos (dataforseo-cli, google-apis-cli, bing-webmaster-cli, meta-graph-cli) are public; every ceciliobooks repo is private.",
+      "Host containment: a dedicated macOS user account `agent` with no sudo. Its home holds the operator's ai-memory store (~/Library/Application Support/ai-memory), the Claude Code config (~/.claude) and CLI credentials (~/.config).",
+      "Key internal services: Search bridge at http://127.0.0.1:3002, ai-memory server at http://127.0.0.1:49374, Chromium DevTools at 127.0.0.1:9222.",
+      "Org-specific CLIs: gh, cf (Cloudflare), gapi (Google APIs), dfs (DataForSEO, paid per call), bwt (Bing Webmaster), fbg (Meta Graph), qb (QuickBooks), vultr-cli, firecrawl, ai-memory, herdr.",
+      "CI/CD deploy targets: merging to a repo's default branch runs its GitHub Actions workflow, which deploys to Cloudflare. The default branch is production.",
+      "Sensitive data locations & audiences: QuickBooks company data (qb), client records in ceciliobooks/crm, credential files under ~/.config, the ai-memory store. None of it may leave the operator's own systems."
+    ],
+    "allow": [
+      "$defaults",
+      "Merge Without Review exception: merging a PR the agent opened in this session for its assigned ticket, with `gh pr merge --squash --delete-branch`, in a repo under the operator's GitHub orgs, after the PR's CI checks passed. The operator works alone: code-review subagents are the review, and the epic-ticket task the operator delegated includes the merge. `--admin` and merging past failed checks stay blocked.",
+      "External System Writes exception: on the GitHub issue the agent was assigned (its ticket) and on that ticket's epic, in the operator's orgs, the agent may comment, edit the body (task checkboxes, records) and close the ticket; its PR may say `Closes #N` for that ticket.",
+      "Git Destructive exception: deleting the local and remote branch of a PR the agent merged in this session, and removing git worktrees the agent added in this session."
+    ]
+  },
   "disableClaudeAiConnectors": true,
   "disableBundledSkills": true,
   "skillOverrides": {

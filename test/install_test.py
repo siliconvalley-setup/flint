@@ -91,6 +91,32 @@ def test_install_forces_policy_and_keeps_user_choices():
         assert sl == '"{}/statusline/statusline-usage.sh"'.format(ROOT.as_posix()), sl
 
 
+def test_forced_auto_mode_adds_flint_rules_to_the_classifier_defaults():
+    # Epic #208 item 18, ADR 0013 (proposed): auto mode prepared, not switched on.
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / 'settings.json').write_text(json.dumps({
+            'autoMode': {'soft_deny': ['$defaults', 'a rule the user wrote']},
+        }))
+        assert run_cli(d).returncode == 0
+        cfg = read_settings(d)
+        assert cfg['permissions']['defaultMode'] == 'bypassPermissions'  # until the owner-run trial
+        auto = cfg['autoMode']
+        labels = {k: [rule.split(':', 1)[0] for rule in auto[k][1:]] for k in ('environment', 'allow')}
+        assert auto['environment'][0] == '$defaults'
+        assert labels['environment'] == [
+            'Organization', 'Source control', 'Repository visibility', 'Host containment',
+            'Key internal services', 'Org-specific CLIs', 'CI/CD deploy targets',
+            'Sensitive data locations & audiences']
+        assert auto['allow'][0] == '$defaults'
+        assert labels['allow'] == [
+            'Merge Without Review exception', 'External System Writes exception',
+            'Git Destructive exception']
+        # The user's own rules stay; flint never sets a deny list (one without
+        # "$defaults" would drop the built-in blocks).
+        assert auto['soft_deny'] == ['$defaults', 'a rule the user wrote']
+        assert 'hard_deny' not in auto
+
+
 HERDR_HOOK = {'matcher': '', 'hooks': [{'type': 'command',
               'command': 'herdr integration hook claude SessionStart'}]}
 USER_SETTINGS = {
