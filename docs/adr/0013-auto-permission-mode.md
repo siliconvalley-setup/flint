@@ -41,7 +41,7 @@ Basis: 84 `epic-ticket` transcripts with 7,542 Bash calls. Under the default rul
 2. flint sets no `soft_deny` or `hard_deny`. The built-in blocks stay whole. A user's own `soft_deny` and `hard_deny` lists survive the install, because the installer merges forced dicts per sub-key; a user's `environment` or `allow` list is replaced by flint's.
 3. `epic-ticket` adopts the two habits that the default rules expect: one scratch dir per ticket (`mktemp -d /tmp/<n>-XXXX`) deleted by its literal path, never a `/tmp` glob delete; never `git push --force`, and `--force-with-lease` only on its own branch.
 4. Forced `permissions.defaultMode` is `"auto"` (#217, after the trial below). A session can still start with `--permission-mode bypassPermissions`.
-5. No `allow` entry for an install-guard rerun after a yes written in a ticket body (trial result below). In an epic, the operator adds the package on the default branch; `epic-ticket` recommends this in its question. Then the rerun is a lockfile install or an add of a declared package, which install-guard lets through (`mods/install-guard` tests, "run free" cases). Agent call in #217: the owner confirms it, or picks the entry.
+5. Obsolete since #235: the install guard is removed ([ADR 0014](./0014-remove-install-guard.md)). Was: no `allow` entry for an install-guard rerun after a yes written in a ticket body (trial result below). In an epic, the operator adds the package on the default branch; `epic-ticket` recommends this in its question. Then the rerun is a lockfile install or an add of a declared package, which install-guard lets through (`mods/install-guard` tests, "run free" cases). Agent call in #217: the owner confirms it, or picks the entry.
 
 ## Trial (2026-12-07, #217)
 
