@@ -6,7 +6,7 @@ macOS/Linux. Windows is unsupported: there the installer only removes old flint 
 
 ## Install
 
-Needs Python 3.7+ + git on PATH.
+Needs Python 3.7+ and git on PATH.
 
 ```sh
 git clone https://github.com/siliconvalley-setup/flint.git ~/flint
