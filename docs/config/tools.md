@@ -63,14 +63,13 @@ Code intelligence for files no official LSP plugin covers: diagnostics after eac
 - bash: shellcheck findings come from `shellcheck` on PATH.
 - astro: astro-ls resolves relative `tsdk` `node_modules/typescript/lib` against its cwd. Wrapper `bin/astro-ls-tsdk` starts it in `$CLAUDE_PROJECT_DIR` when that dir has `node_modules/typescript`, else beside global TypeScript (resolved from astro-ls install). Astro project in a subdir of session root → global TypeScript, not project version. First diagnostics come one turn after the edit (cold start).
 - nix: syntax, undefined variable, unused binding only. Option names need nixd `options` config (flake expression): not in this mod.
-- TokenEconomizer never prunes `LSP` (`TE_TOOLPRUNE_PROTECT` in `env.sh`): denied `LSP` also stops diagnostics.
 - Check astro: `test/test.sh` part 15b (LSP initialize outside an Astro project).
 - Check: edit `echo $1` into a scratch `.sh` → `<new-diagnostics>` with SC2086.
 
 ## TokenEconomizer (plugin)
 
 - Hook runs PATH `python3`; below 3.10 it does nothing. Install run warns while the entry is listed.
-- Setup from `TE_*` lines in `env.sh`.
+- Loop guard only: `env.sh` sets `TE_TOOLPRUNE=off` (env wins over its config files). Micro-skills and history import stay at their default, off.
 - External plugin, target `global` (`external-plugins.txt`): loaded in place from `.cache/plugins/TokenEconomizer/plugin` as `tokeneconomizer@inline`. Every `./install.sh` pulls GitHub HEAD. Reason: manifest pins `"version": "0.1.0"`, so a marketplace copy never updates.
 - State in `~/.tokeneconomizer/`, outside every plugin dir: survives the move.
 - Old marketplace copy (`tokeneconomizer@tokeneconomizer`): not uninstalled. Prune drops flint's `enabledPlugins` entry and marketplace; same-named `@inline` replaces it.

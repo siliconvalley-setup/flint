@@ -65,7 +65,7 @@ def test_install_forces_policy_and_keeps_user_choices():
         perms = cfg['permissions']
         assert perms['defaultMode'] == 'bypassPermissions'       # forced
         assert {'WebFetch', 'WebSearch'} <= set(perms['deny'])
-        # Each item turns off EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS (ADR 0006): installs go to mods/install-guard.
+        # ADR 0006 Decision 1: installs go to mods/install-guard, not permission rules (no longer required).
         assert not [r for r in perms['deny'] + perms.get('ask', []) if r.split('(', 1)[0] in ('Bash', 'Edit', 'Read')]
         assert perms.get('blockReadsOutsideWorkingDirectories') is not True
         assert 'PermissionRequest' not in cfg.get('hooks', {})
@@ -166,10 +166,18 @@ def test_env_sh_reaches_settings_env_and_a_plain_shell():
         # Agent Firecrawl and ai-memory URLs = silicon-valley ~/.bashrc, not flint.
         assert 'FIRECRAWL_API_URL' not in env
         assert 'AI_MEMORY_SERVER_URL' not in env
-        assert env['DISABLE_AUTO_COMPACT'] == '1'
+        assert env['CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC'] == '1'
+        assert env['BASH_MAX_TIMEOUT_MS'] == '240000'
+        assert env['ENABLE_TOOL_SEARCH'] == 'true'
+        assert env['CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION'] == 'false'
+        assert env['DISABLE_TELEMETRY'] == '1'
         assert env['CLAUDE_CODE_FORK_SUBAGENT'] == '0'
-        assert env['CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS'] == '1'
-        assert 'DISABLE_UPDATES' not in env
+        # Claude Code defaults (epic #208): auto-compact, subagent auto-background,
+        # MCP description limits, the dangerous-rm prompt.
+        for gone in ('DISABLE_AUTO_COMPACT', 'CLAUDE_AUTO_BACKGROUND_TASKS',
+                     'CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH',
+                     'CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS', 'DISABLE_UPDATES'):
+            assert gone not in env, gone
         assert env['MY_VAR'] == '1'
         dirs = env['CLAUDE_CODE_PLUGIN_DIRS'].split(':')
         shipped = sorted(p.parent.parent.as_posix() for p in (ROOT / 'mods').glob('*/.claude-plugin/plugin.json'))
@@ -195,16 +203,15 @@ def test_a_key_dropped_from_env_sh_leaves_settings_env():
                                   if 'CLAUDE_CODE_FORK_SUBAGENT' not in l))
         run_cli(cfg_dir, root=clone)
         env = read_settings(cfg_dir)['env']
-        assert 'CLAUDE_CODE_FORK_SUBAGENT' not in env and 'DISABLE_AUTO_COMPACT' in env
+        assert 'CLAUDE_CODE_FORK_SUBAGENT' not in env and 'BASH_MAX_TIMEOUT_MS' in env
 
 
 def test_tokeneconomizer_setup_reaches_the_claude_env():
     with tempfile.TemporaryDirectory() as d:
         run_cli(d)
         env = read_settings(d)['env']
-        assert env['TE_TOOLPRUNE_PROTECT'] == 'mcp__plugin_ai-memory_ai-memory__*,LSP'
-        assert env['TE_MICROSKILLS'] == 'envfacts'
-        assert env['TE_HISTORY_IMPORT'] == 'true'
+        assert env['TE_TOOLPRUNE'] == 'off'                     # loop guard only
+        assert not {'TE_TOOLPRUNE_PROTECT', 'TE_MICROSKILLS', 'TE_HISTORY_IMPORT'} & set(env)
 
 
 def fake_claude(parent, installed=(), version='1.0.0'):
@@ -306,7 +313,7 @@ def test_tokeneconomizer_marketplace_entries_flint_set_leave_the_config():
         cfg = read_settings(cfg_dir)
         assert 'tokeneconomizer' not in cfg['extraKnownMarketplaces']
         assert 'tokeneconomizer@tokeneconomizer' not in cfg['enabledPlugins']
-        assert cfg['env']['TE_MICROSKILLS'] == 'envfacts'
+        assert cfg['env']['TE_TOOLPRUNE'] == 'off'
 
 
 def test_a_plugin_the_user_disabled_is_not_installed():

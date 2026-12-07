@@ -41,7 +41,9 @@ business research, not code.
 ## Consequences
 
 - 300k order reachable only on a 1M window: on a 200k window autocompact
-  comes first.
+  comes first. On a 1M window autocompact (`auto` window 400k, compaction at
+  ~367k) now comes after the 300k order (amended 2026-12-07: `env.sh` dropped
+  `DISABLE_AUTO_COMPACT`, #210).
 - Same repo in two paths = two lists.
 - Two sessions on one handoff: last write wins unless the skill sees a newer
   `updated` and merges first (skill rule, not enforced).
