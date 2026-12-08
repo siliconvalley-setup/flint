@@ -35,6 +35,42 @@ grep -qF "200k/1000k (0%)" "$FX/sl.out"; ck $? "10f statusline used_percentage 0
 sl '{"context_window":{"total_input_tokens":199999,"context_window_size":1000000,"used_percentage":50}}' > "$FX/sl.out"
 grep -qF "199k/400k (50%)" "$FX/sl.out"; ck $? "10f statusline derived window rounds to 1k"
 
+# 10h: statusline, agy payload (real shape captured 2026-12-08, e-mail and paths replaced).
+# TZ=UTC pins the weekday label; `plain` drops the color codes. 3p-* carry the 1970 placeholder.
+slu() { printf '%s' "$1" | TZ=UTC bash statusline/statusline-usage.sh | sed "s/${E}\[[0-9;]*m//g"; }
+FUT=$("$PY" -c 'import datetime as t; print((t.datetime.now(t.timezone.utc) + t.timedelta(hours=3, minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ"))')
+NONE='"reset_time":"1970-01-01T00:00:00Z","reset_in_seconds":0'
+WK='"reset_time":"2026-12-12T21:56:49Z","reset_in_seconds":368466'
+AGY_HEAD='"cwd":"/home/u/proj","product":"antigravity","model":{"id":"G","display_name":"Gemini 4 Neon (High)","effort":"high"},"workspace":{"current_dir":"/home/u/proj","project_dir":"/home/u/proj"}'
+AGY_CTX='"context_window":{"total_input_tokens":88244,"total_output_tokens":61074,"context_window_size":1048576,"used_percentage":14.24,"remaining_percentage":85.76,"current_usage":{"input_tokens":63382,"output_tokens":346,"cache_creation_input_tokens":5000,"cache_read_input_tokens":20857}}'
+Q4="\"quota\":{\"3p-5h\":{\"remaining_fraction\":1,$NONE},\"3p-weekly\":{\"remaining_fraction\":1,$NONE},\"gemini-5h\":{\"remaining_fraction\":1,\"reset_time\":\"$FUT\",\"reset_in_seconds\":12600},\"gemini-weekly\":{\"remaining_fraction\":0.6267716,$WK}}"
+slu "{$AGY_HEAD,$AGY_CTX,$Q4}" > "$FX/sl.out"
+for want in 'Gemini 4 Neon (High) · high' 'proj @' 'context 88k/1048k (14%)' 'session 0% ↺3h' 'week 37% ↺Sat 21:56' 'cache hit 81%'; do
+    grep -qF "$want" "$FX/sl.out"; ck $? "10h agy statusline renders: $want"
+done
+! grep -qE 'hot|cold' "$FX/sl.out"; ck $? "10h agy statusline: no cache hot/cold"
+[ "$(grep -o '↺' "$FX/sl.out" | wc -l)" -eq 2 ]; ck $? "10h agy statusline: no reset label from the 1970 buckets"
+# Worst case across families wins, with its own reset label.
+slu "{$AGY_HEAD,\"quota\":{\"gemini-5h\":{\"remaining_fraction\":1,\"reset_time\":\"$FUT\",\"reset_in_seconds\":1},\"3p-5h\":{\"remaining_fraction\":0.2,$NONE},\"gemini-weekly\":{\"remaining_fraction\":0.6,$WK},\"3p-weekly\":{\"remaining_fraction\":0.5,$NONE}}}" > "$FX/sl.out"
+grep -qF 'session 80%' "$FX/sl.out" && grep -qF 'week 50%' "$FX/sl.out" && ! grep -qF '↺' "$FX/sl.out"
+ck $? "10h agy statusline: worst case across families wins"
+# A tie keeps the bucket with a known reset, whatever the key order.
+slu "{$AGY_HEAD,\"quota\":{\"3p-5h\":{\"remaining_fraction\":1,$NONE},\"gemini-5h\":{\"remaining_fraction\":1,\"reset_time\":\"$FUT\",\"reset_in_seconds\":12600}}}" > "$FX/sl.out"
+grep -qF 'session 0% ↺3h' "$FX/sl.out"; ck $? "10h agy statusline: tie keeps the bucket with a reset"
+# Disabled bucket, unknown id, no quota (first payload of a session): the segment goes, nothing else.
+slu "{$AGY_HEAD,\"quota\":{\"gemini-5h\":{\"remaining_fraction\":0,\"disabled\":true,$NONE},\"foo-monthly\":{\"remaining_fraction\":0,$NONE},\"gemini-weekly\":{\"remaining_fraction\":0.9,$WK}}}" > "$FX/sl.out"
+grep -qF 'week 10%' "$FX/sl.out" && ! grep -qF 'session' "$FX/sl.out" && grep -qF 'Gemini 4 Neon (High)' "$FX/sl.out"
+ck $? "10h agy statusline: disabled and unknown buckets skipped"
+slu "{$AGY_HEAD,\"quota\":{\"gemini-5h\":{\"remaining_fraction\":0.5}}}" | grep -qF 'session 50%'; ck $? "10h agy statusline: bucket without a reset keeps its percentage"
+slu "{$AGY_HEAD}" > "$FX/sl.out"
+grep -qF 'proj @' "$FX/sl.out" && ! grep -qE 'session|week' "$FX/sl.out"; ck $? "10h agy statusline: no quota -> no session or week"
+# Before the first response: current_usage null, model null.
+slu '{"cwd":"/home/u/proj","product":"antigravity","model":null,"workspace":{"current_dir":"/home/u/proj"},"context_window":{"total_input_tokens":0,"context_window_size":1048576,"used_percentage":0,"current_usage":null}}' > "$FX/sl.out"
+[ "$(sed 's/ @.*//' "$FX/sl.out")" = proj ]; ck $? "10h agy statusline: null model and current_usage omit only their segments"
+# Escape injection: the ESC byte of a payload string never reaches the output.
+sl '{"product":"antigravity","model":{"display_name":"Ev\u001b[31mil"},"workspace":{"current_dir":"/x/a\u001b[2Jb"}}' > "$FX/sl.out"
+! grep -qE "${E}\[(31m|2J)" "$FX/sl.out" && grep -qF 'Ev31mil' "$FX/sl.out"; ck $? "10h agy statusline: escape sequence in a string field stripped"
+
 # 10g: installer wrapper version gate. Stub python3 alone on PATH: its `-c`
 # probe exits $STUB_RC (1 = older than 3.7), a script run logs its args.
 PYB="$FX/pybin"; mkdir -p "$PYB"

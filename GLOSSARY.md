@@ -16,6 +16,9 @@ Glossary only. No implementation details.
   installer (silicon-valley, on its agent account).
 - **config** — what flint ships: skills, agents, rules, output styles,
   settings policy, plugins, mods, statusline, env.
+- **statusline** — `statusline/statusline-usage.sh`: one script, one palette,
+  for the Claude Code payload and the `agy` CLI payload. Reaches `agy` through
+  one `statusLine` key the installer sets in its `settings.json`.
 - **installer** — `install.py` (via `install.sh`): applies the config to
   each target it detects; `claude` is always one.
 - **forced key** — a `settings.json` key flint owns; rewritten every run.

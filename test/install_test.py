@@ -817,8 +817,8 @@ def test_install_links_every_skill_agent_rule_and_output_style():
 AGY_PRODUCTS = ('antigravity-cli', 'antigravity', 'antigravity-ide')
 # Product-owned files flint never writes (#97 Implementation Decisions 2).
 AGY_OWNED = ('config/config.json', 'config/hooks.json', 'config/plugins.json',
-             'config/skills.json', 'config/import_manifest.json',
-             'antigravity-cli/settings.json')
+             'config/skills.json', 'config/import_manifest.json')
+AGY_SETTINGS = 'antigravity-cli/settings.json'    # product-owned too, but flint sets `statusLine` (#254)
 
 
 def agy_home(d, product='antigravity-cli', owned=False):
@@ -826,7 +826,7 @@ def agy_home(d, product='antigravity-cli', owned=False):
     home = Path(d) / 'home'
     (home / '.gemini' / product).mkdir(parents=True)
     if owned:
-        for rel in AGY_OWNED:
+        for rel in AGY_OWNED + (AGY_SETTINGS,):
             p = home / '.gemini' / rel
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text('{"user": "%s"}\n' % rel)
@@ -1038,6 +1038,124 @@ def test_agy_validates_the_generated_plugin():
         assert report['components']['rules'] == len(list((clone / 'rules').glob('*.md'))) + 1
         errors = [f for f in report['findings'] if f['severity'] == 'error']
         assert r.returncode == 0 and not errors, (r.stderr, errors)
+
+
+# agy statusline (#254): flint sets `statusLine` in the CLI's settings.json, where absent.
+USER_AGY = ('{\n  "model": "x",\n  "theme": "dark"\n}\n', '{"model":"x","theme":"dark"}',
+            '{\r\n\t"model": "x"\r\n}\r\n')
+
+
+def agy_settings_home(d, text):
+    """A fake HOME whose antigravity-cli dir holds settings.json = text (None: no file)."""
+    home = agy_home(d)
+    f = home / '.gemini' / 'antigravity-cli' / 'settings.json'
+    if text is not None:
+        f.write_text(text, newline='')
+    return home, f
+
+
+def test_agy_keys_quote_the_script_with_the_absolute_clone_path():
+    assert install.agy_keys(Path('/my clone')) == {'statusLine': {
+        'type': 'command', 'command': '"/my clone/statusline/statusline-usage.sh"'}}
+
+
+def test_agy_statusline_follows_the_users_keys_and_uninstall_restores_the_file():
+    for text in USER_AGY:
+        with tempfile.TemporaryDirectory() as d:
+            clone, (home, f) = make_clone(d).resolve(), agy_settings_home(d, text)
+            cfg = Path(d) / 'cfg'
+            assert run_cli(cfg, root=clone, home=home).returncode == 0
+            got = json.loads(f.read_text())
+            line = {'type': 'command', 'command': '"{}/statusline/statusline-usage.sh"'.format(clone)}
+            assert got == dict(json.loads(text), statusLine=line) and list(got)[-1] == 'statusLine'
+            state = json.loads((cfg / '.flint-state.json').read_text())
+            assert state['agy_keys'] == {str(f): {'keys': {'statusLine': line}}}
+            once = (f.read_bytes(), f.stat().st_mtime_ns)
+            assert run_cli(cfg, root=clone, home=home).returncode == 0
+            assert (f.read_bytes(), f.stat().st_mtime_ns) == once     # second run writes no byte
+            assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
+            assert f.read_bytes() == text.encode(), text
+
+
+def test_a_users_own_agy_statusline_is_untouched_and_not_in_state():
+    for text in ('{"statusLine": {"type": "command", "command": "~/mine.sh"}}',
+                 '{"statusLine": {"enabled": false}}', '{"statusLine": true}'):
+        with tempfile.TemporaryDirectory() as d:
+            clone, (home, f) = make_clone(d).resolve(), agy_settings_home(d, text)
+            cfg = Path(d) / 'cfg'
+            assert run_cli(cfg, root=clone, home=home).returncode == 0
+            assert f.read_text() == text
+            assert 'agy_keys' not in json.loads((cfg / '.flint-state.json').read_text())
+            assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
+            assert f.read_text() == text
+
+
+def test_a_statusline_the_user_changed_after_install_stays_and_leaves_state():
+    with tempfile.TemporaryDirectory() as d:
+        clone, (home, f) = make_clone(d).resolve(), agy_settings_home(d, '{"model": "x"}')
+        cfg = Path(d) / 'cfg'
+        assert run_cli(cfg, root=clone, home=home).returncode == 0
+        mine = dict(json.loads(f.read_text()), statusLine={'type': 'command', 'command': 'mine.sh'})
+        f.write_text(json.dumps(mine))
+        assert run_cli(cfg, root=clone, home=home).returncode == 0
+        assert json.loads(f.read_text()) == mine
+        assert 'agy_keys' not in json.loads((cfg / '.flint-state.json').read_text())
+        assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
+        assert json.loads(f.read_text()) == mine
+
+
+def test_a_moved_clone_repoints_the_agy_statusline():
+    text = '{"model": "x"}'
+    old, owned = install.apply_keys(text, install.agy_keys(Path('/old')), {})
+    new, now = install.apply_keys(old, install.agy_keys(Path('/new')), owned)
+    assert json.loads(new)['statusLine'] == install.agy_keys(Path('/new'))['statusLine'] == now['statusLine']
+    assert install.apply_keys(new, {}, now)[0] == text
+
+
+def test_no_agy_settings_file_none_is_created_or_recorded():
+    for product in ('antigravity-cli', 'antigravity'):
+        with tempfile.TemporaryDirectory() as d:
+            clone, home = make_clone(d).resolve(), agy_home(d, product)
+            cfg = Path(d) / 'cfg'
+            assert run_cli(cfg, root=clone, home=home).returncode == 0
+            assert not (home / '.gemini' / 'antigravity-cli' / 'settings.json').exists()
+            assert 'agy_keys' not in json.loads((cfg / '.flint-state.json').read_text())
+
+
+def test_an_agy_settings_file_without_the_cli_dir_is_not_written():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home = make_clone(d).resolve(), agy_home(d, 'antigravity')
+        assert run_cli(Path(d) / 'cfg', root=clone, home=home).returncode == 0
+        assert not (home / '.gemini' / 'antigravity-cli').exists()
+
+
+def test_invalid_agy_settings_abort_and_change_no_target():
+    for text, why in (('{broken', 'is not valid JSON'), ('[]', 'is not a JSON object')):
+        for args in ((), ('--uninstall',)):
+            with tempfile.TemporaryDirectory() as d:
+                clone, (home, f) = make_clone(d).resolve(), agy_settings_home(d, '{"model": "x"}')
+                cfg = Path(d) / 'cfg'
+                assert run_cli(cfg, root=clone, home=home).returncode == 0
+                f.write_text(text)
+                (cfg / 'settings.json').write_text('{"model": "mine"}')
+                before = (snapshot(Path(d)), snapshot(home))
+                r = run_cli(cfg, *args, root=clone, home=home)
+                assert r.returncode != 0, (text, args)
+                assert why in r.stderr and 'nothing was changed' in r.stderr, r.stderr
+                assert (snapshot(Path(d)), snapshot(home)) == before, (text, args)
+    with tempfile.TemporaryDirectory() as d:      # never installed: install aborts before any write
+        clone, (home, f) = make_clone(d).resolve(), agy_settings_home(d, '{broken')
+        cfg = Path(d) / 'cfg'
+        before = (snapshot(Path(d)), snapshot(home))
+        assert run_cli(cfg, root=clone, home=home).returncode != 0
+        assert (snapshot(Path(d)), snapshot(home)) == before
+
+
+def test_windows_leaves_agy_settings_alone():
+    with tempfile.TemporaryDirectory() as d:
+        home, f = agy_settings_home(d, '{"model": "x"}')
+        assert run_windows(Path(d) / 'cfg', home=home).returncode == 0
+        assert f.read_text() == '{"model": "x"}' and sorted(snapshot(home)) == [str(f.relative_to(home))]
 
 
 # OpenCode target (ADR 0015): two `instructions` entries in the plain-JSON

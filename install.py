@@ -251,7 +251,8 @@ def remove_links(links):
 # flint writes only links there: its plugin and one per skill in skills/ (CLI,
 # App and IDE; ~/.gemini/skills/ and antigravity-cli/skills/ are CLI-only).
 # Product-owned, never written: config.json, hooks.json, plugins.json,
-# skills.json, import_manifest.json, antigravity-cli/settings.json. Never run
+# skills.json, import_manifest.json, antigravity-cli/settings.json (except its
+# `statusLine` key, below). Never run
 # `agy plugin <sub> --help`: agy runs <sub> with `--help` as its argument.
 AGY_PRODUCTS = ('antigravity-cli', 'antigravity', 'antigravity-ide')   # CLI, App, IDE
 
@@ -435,9 +436,9 @@ def apply_keys(text, keys, prev):
     return text, owned
 
 
-def opencode_configs(prev, path):
-    """{opencode.json: text, '' when absent} for path (the detected root's,
-    or None) and each file the last run wrote. Each is checked first: an
+def json_texts(prev, path):
+    """{JSON file: text, '' when absent} for path (the detected one, or None)
+    and each file the last run wrote (OpenCode, agy). Each is checked first: an
     invalid one aborts before any write."""
     out = {}
     for p in sorted(set(prev) | ({str(path)} if path else set())):
@@ -472,7 +473,7 @@ def plan_opencode(texts, entries, prev):
     return writes, record
 
 
-def write_opencode(writes):
+def write_texts(writes):
     """Write each planned text (None = delete). A linked file (dotfiles) is
     written, or deleted, at its target: the user's link stays."""
     for p, text in writes.items():
@@ -480,6 +481,34 @@ def write_opencode(writes):
             Path(p).resolve().unlink()
         else:
             write_atomic(Path(p).resolve(), text)
+
+
+# ── agy statusline: one key in the CLI's settings.json (ADR 0015 Decision 6) ──
+# flint sets `statusLine` where absent, in the file `agy` creates on first run
+# and rewrites at runtime; nothing else in it, and never the file itself.
+# Same ownership rule as OPENCODE_KEYS: record in state `agy_keys`, own the value
+# only while the file holds it. Replaces the built-in line; agy reads it on restart.
+def agy_settings():
+    return Path.home() / '.gemini' / 'antigravity-cli' / 'settings.json'
+
+
+def agy_keys(root=ROOT):
+    script = (root / 'statusline' / 'statusline-usage.sh').as_posix()
+    return {'statusLine': {'type': 'command', 'command': '"{}"'.format(script)}}   # agy runs `sh -c`
+
+
+def plan_agy(texts, keys, prev):
+    """Set keys in each file of texts that exists ('' = absent: none), hold
+    what prev says flint set. Returns ({path: new text}, state record
+    {path: {"keys": {key: value}}})."""
+    writes, record = {}, {}
+    for p, text in texts.items():
+        new, owned = apply_keys(text, keys if text else {}, prev.get(p, {}).get('keys', {}))
+        if new != text:
+            writes[p] = new
+        if owned:
+            record[p] = {'keys': owned}
+    return writes, record
 
 
 # ── Settings: forced policy + defaults ─────────────────────────────────────────
@@ -875,11 +904,15 @@ def strip_windows(cfg):
 
 def uninstall(cfg, state):
     prev = state.get('list_entries', {})
-    writes = plan_opencode(opencode_configs(prev, None), {}, prev)[0]   # may abort: before any write
+    agy_prev = state.get('agy_keys', {})
+    # May abort: before any write.
+    writes = plan_opencode(json_texts(prev, None), {}, prev)[0]
+    agy_writes = plan_agy(json_texts(agy_prev, None), {}, agy_prev)[0]
     remove_settings(cfg, state)
     apply_plugin_dirs(cfg, [], state.get('plugin_dirs', []))
     save(settings_path(), remove(cfg))
-    write_opencode(writes)
+    write_texts(writes)
+    write_texts(agy_writes)
     remove_links(state.get('links', {}))
     if state_path().exists():
         state_path().unlink()
@@ -898,9 +931,13 @@ def install(cfg, state):
     oc_json = opencode / 'opencode.json' if opencode else None
     lists = state.get('list_entries', {})
     # Checked and planned before any write: an invalid file aborts with nothing changed.
-    oc_writes, oc_record = plan_opencode(opencode_configs(lists, oc_json),
+    oc_writes, oc_record = plan_opencode(json_texts(lists, oc_json),
                                          {str(oc_json): opencode_entries()} if oc_json else {},
                                          lists)
+    agy_json = agy_settings()
+    agy_prev = state.get('agy_keys', {})
+    agy_writes, agy_record = plan_agy(json_texts(agy_prev, agy_json if agy_json.is_file() else None),
+                                      agy_keys(), agy_prev)
     new_state = {
         'forced': apply_forced(cfg, forced, state.get('forced', {})),
         'plugin_dirs': apply_plugin_dirs(cfg, mod_dirs() + place_plugins(plugins)[0],
@@ -910,9 +947,12 @@ def install(cfg, state):
     }
     if oc_record:
         new_state['list_entries'] = oc_record
+    if agy_record:
+        new_state['agy_keys'] = agy_record
     save(settings_path(), remove(cfg))
     save(state_path(), new_state)
-    write_opencode(oc_writes)        # after the state that names its entries
+    write_texts(oc_writes)   # after the state that names its entries
+    write_texts(agy_writes)
 
     fetch_external(external_specs() + list(dict.fromkeys(
         ('git', ref, clone) for ref, clone, _, _ in plugins)))
