@@ -36,11 +36,11 @@ def iso_epoch(s):  # agy reset_time; the 1970 placeholder = no reset known
         return int(t.timestamp()) if t.year > 1970 else None
     except (ValueError, OverflowError, OSError):
         return None
-q = d.get("quota")
-q = q if isinstance(q, dict) else {}
-def qwin(suffix):  # agy quota: least remaining across families (worst case), a known reset breaks a tie
+quota = d.get("quota")
+quota = quota if isinstance(quota, dict) else {}
+def quota_window(suffix):  # agy quota: least remaining across families (worst case), a known reset breaks a tie
     best = None
-    for k, b in q.items():
+    for k, b in quota.items():
         f = b.get("remaining_fraction") if isinstance(b, dict) else None
         if not (isinstance(k, str) and k.endswith(suffix) and numeric(f)) or b.get("disabled"):
             continue
@@ -50,8 +50,8 @@ def qwin(suffix):  # agy quota: least remaining across families (worst case), a 
         if best is None or (f, r is None) < best[:2]:
             best = (f, r is None, r)
     return {"used_percentage": 100 * (1 - best[0]), "resets_at": best[2]} if best else {}
-fh = (d.get("rate_limits") or {}).get("five_hour") or qwin("-5h")
-sd = (d.get("rate_limits") or {}).get("seven_day") or qwin("-weekly")
+fh = (d.get("rate_limits") or {}).get("five_hour") or quota_window("-5h")
+sd = (d.get("rate_limits") or {}).get("seven_day") or quota_window("-weekly")
 def num(v):  return str(int(v + 0.5)) if numeric(v) and v >= 0 else "-"   # half-up (not banker)
 def raw(v):  return str(int(v))       if numeric(v) else "-"
 w7r = sd.get("resets_at")
