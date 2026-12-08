@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# statusline-usage.sh — Claude Code statusline: model · effort + folder @ host + context usage
-# + plan session (5h) + weekly (7d) + prompt-cache state. Reads the JSON from
-# stdin (no network, only python3/date). Each section renders only when the data
+# statusline-usage.sh — Claude Code and Antigravity CLI (agy) statusline: model · effort
+# + folder @ host + context usage + plan session (5h) + weekly (7d) + prompt-cache
+# state. Reads the JSON from stdin (no network, only python3/date). One script, two
+# payloads: each field is read from whichever place it exists (agy: model.effort,
+# quota buckets; no prompt_cache). Each section renders only when the data
 # exists: rate_limits appears for Pro/Max plans after the 1st API response; effort
 # appears only when the model supports it; prompt_cache (CLI v2.1.251+) always
 # shows its state — hot with time left until cold, or cold with the rewrite
@@ -27,9 +29,29 @@ try:
 except Exception:
     sys.exit(0)
 cw = d.get("context_window") or {}
-fh = (d.get("rate_limits") or {}).get("five_hour") or {}
-sd = (d.get("rate_limits") or {}).get("seven_day") or {}
 def numeric(v):  return isinstance(v, (int, float)) and not isinstance(v, bool)
+def iso_epoch(s):  # agy reset_time; the 1970 placeholder = no reset known
+    try:
+        t = datetime.datetime.fromisoformat(re.sub(r"\.\d+", "", str(s)).replace("Z", "+00:00"))
+        return int(t.timestamp()) if t.year > 1970 else None
+    except (ValueError, OverflowError, OSError):
+        return None
+q = d.get("quota")
+q = q if isinstance(q, dict) else {}
+def qwin(suffix):  # agy quota: least remaining across families (worst case), a known reset breaks a tie
+    best = None
+    for k, b in q.items():
+        f = b.get("remaining_fraction") if isinstance(b, dict) else None
+        if not (isinstance(k, str) and k.endswith(suffix) and numeric(f)) or b.get("disabled"):
+            continue
+        r = iso_epoch(b.get("reset_time"))
+        if numeric(b.get("reset_in_seconds")) and b["reset_in_seconds"] <= 0:
+            r = None
+        if best is None or (f, r is None) < best[:2]:
+            best = (f, r is None, r)
+    return {"used_percentage": 100 * (1 - best[0]), "resets_at": best[2]} if best else {}
+fh = (d.get("rate_limits") or {}).get("five_hour") or qwin("-5h")
+sd = (d.get("rate_limits") or {}).get("seven_day") or qwin("-weekly")
 def num(v):  return str(int(v + 0.5)) if numeric(v) and v >= 0 else "-"   # half-up (not banker)
 def raw(v):  return str(int(v))       if numeric(v) else "-"
 w7r = sd.get("resets_at")
@@ -38,10 +60,10 @@ try:
 except (ValueError, OverflowError, OSError):
     w7l = "-"
 w7l = re.sub(r"[^a-zA-Z0-9: /-]", "", w7l) or "-"
-# model.display_name and effort.level — sanitize to avoid escape injection
+# model.display_name and effort (effort.level, agy: model.effort) — sanitize to avoid escape injection
 mdl = str((d.get("model") or {}).get("display_name") or "-")
 mdl = " ".join(re.sub(r"[^a-zA-Z0-9._() -]", "", mdl).split()) or "-"
-eff = str((d.get("effort") or {}).get("level") or "-")
+eff = str((d.get("effort") or {}).get("level") or (d.get("model") or {}).get("effort") or "-")
 eff = re.sub(r"[^a-zA-Z0-9_-]", "", eff) or "-"
 # workdir: basename of the session cwd — sanitize to avoid escape injection
 ws = str((d.get("workspace") or {}).get("current_dir") or d.get("cwd") or "").rstrip("/")
@@ -56,8 +78,9 @@ cu = cu if isinstance(cu, dict) else {}
 # used_percentage counts against the auto-compact window (CLI 2.1.336+); half-up to 1k
 # as the display truncates. shortcut: pct is a rounded int, so the window is off by up
 # to 0.5/pct (±6% at 8%, ±1% at 50%); read the window field once the CLI sends one.
+# agy (has "product") sends a real window size, not an auto-compact percentage: trust it.
 used, ctx_pct, ctx_win = cw.get("total_input_tokens") or 0, cw.get("used_percentage"), cw.get("context_window_size") or 0
-if numeric(used) and numeric(ctx_pct) and ctx_pct > 0:
+if numeric(used) and numeric(ctx_pct) and ctx_pct > 0 and "product" not in d:
     ctx_win = int(used * 100 / ctx_pct / 1000 + 0.5) * 1000
 print(raw(used), raw(ctx_win),
       num(ctx_pct), num(fh.get("used_percentage")), raw(fh.get("resets_at")),

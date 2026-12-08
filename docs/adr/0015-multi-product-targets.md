@@ -8,7 +8,7 @@ status: stable
 
 # ADR 0015 — Multi-product targets
 
-Date: 2026-12-07 · Status: accepted · Issue: #239 (epic #97, owner decision 2026-12-07) · Supersedes: Decision 1 of ADR [0010](./0010-claude-code-only.md)
+Date: 2026-12-07 · Status: accepted · Issue: #239 (epic #97, owner decision 2026-12-07) · Supersedes: Decision 1 of ADR [0010](./0010-claude-code-only.md) · Amended: 2026-12-08, Decision 6 (#255, spec #254)
 
 ## Context
 
@@ -41,9 +41,9 @@ ADR 0010 dropped Chat and Cowork because flint fed them derivados: lossy copies 
    - Absolute paths: agy resolves a relative include from the rule file's folder. Through the link that folder is `~/.gemini/config/plugins/flint/rules/`, so `../../../rules/x.md` would land on `~/.gemini/config/rules/x.md`.
    - One wrapper per file: agy cuts a rule file at 24,000 B after it expands the includes. The largest source today is `rules/available_tools.md`, 6,250 B.
    - Include targets stay outside the plugin's `rules/`: agy loads every file there as a rule, and a file without `trigger` never applies.
-5. `.flint-state.json` in the Claude config dir stays the only ownership record for every target. Its `links` hold any absolute path, so the Antigravity link and the skill links need no new key. OpenCode adds one key, `list_entries`, for the `instructions` entries flint appends; its per-file record also holds the top-level keys flint sets where absent (`keys`, #249).
+5. `.flint-state.json` in the Claude config dir stays the only ownership record for every target. Its `links` hold any absolute path, so the Antigravity link and the skill links need no new key. OpenCode adds one key, `list_entries`, for the `instructions` entries flint appends; its per-file record also holds the top-level keys flint sets where absent (`keys`, #249). `agy` adds `agy_keys` for its one key (Decision 6).
 6. flint never writes files that belong to a product or to another tool:
-   - Antigravity: `~/.gemini/config/config.json`, `hooks.json`, `plugins.json`, `skills.json`, `import_manifest.json`, `~/.gemini/antigravity-cli/settings.json`.
+   - Antigravity: `~/.gemini/config/config.json`, `hooks.json`, `plugins.json`, `skills.json`, `import_manifest.json`, and `~/.gemini/antigravity-cli/settings.json` except its `statusLine` key. flint sets that one key where absent (a user value is never touched), only when the file exists, and removes it on `--uninstall` while it still holds flint's value. State: `agy_keys`.
    - OpenCode: `opencode.jsonc`, `cli.json`, `service.json`, `AGENTS.md`, `plugins/`.
 7. No `--target` flag: no story needs it, and `agy plugin disable flint` is the native toggle. The Windows gate (ADR [0011](./0011-remove-style-hook-and-windows.md)) is unchanged: no target is written there.
 
@@ -70,4 +70,5 @@ Slices (epic #97): Antigravity rules and style landed with #239, Antigravity ski
 - A product that the operator installs later is picked up by the next `./install.sh`.
 - Never run `agy plugin <sub> --help`: `agy` runs `<sub>` with `--help` as its argument (on 2026-12-07 `agy plugin uninstall --help` ran an uninstall). Use `agy help plugin`.
 - Runtime checks that need a signed-in product (probes P1 to P4 on #97) are operator work after the target slices merge. Tests cover the files only, with a fake `HOME` and no product binary; `agy plugin validate --json` runs only where `agy` is on `PATH`.
-- Claude-only config (`agents/`, `mods/`, `statusline/`, Claude plugins, `settings*.json`) does not reach the new targets.
+- Claude-only config (`agents/`, `mods/`, Claude plugins, `settings*.json`) does not reach the new targets. `statusline/` left this list on 2026-12-08: `agy` has a native `statusLine` command (spec #254).
+- The statusline reaches the `agy` CLI only: the App and the IDE do not read `statusLine`. It replaces `agy`'s built-in status line; `/statusline` or `"enabled": false` brings it back.
