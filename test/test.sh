@@ -78,7 +78,7 @@ AGY_HEAD='"cwd":"/home/u/proj","product":"antigravity","model":{"id":"G","displa
 AGY_CTX='"context_window":{"total_input_tokens":88244,"total_output_tokens":61074,"context_window_size":1048576,"used_percentage":14.24,"remaining_percentage":85.76,"current_usage":{"input_tokens":63382,"output_tokens":346,"cache_creation_input_tokens":5000,"cache_read_input_tokens":20857}}'
 Q4="\"quota\":{\"3p-5h\":{\"remaining_fraction\":1,$NONE},\"3p-weekly\":{\"remaining_fraction\":1,$NONE},\"gemini-5h\":{\"remaining_fraction\":1,\"reset_time\":\"$FUT\",\"reset_in_seconds\":12600},\"gemini-weekly\":{\"remaining_fraction\":0.6267716,$WK}}"
 slu "{$AGY_HEAD,$AGY_CTX,$Q4}" > "$FX/sl.out"
-# Payload from the agy docs example. #256 verified in a real session: `total_input_tokens` is the current fill (`used_percentage` x size), so `used/size` stays.
+# Values from the agy docs example, in the real payload's shape. #256 verified in a real session: `total_input_tokens` is the current fill (`used_percentage` x size), so `used/size` stays.
 for want in 'Gemini 4 Neon (High) · high' 'proj @' 'context 88k/1048k (14%)' 'session 0% ↺3h' 'week 37% ↺Sat 21:56' 'cache hit 81%'; do
     grep -qF "$want" "$FX/sl.out"; ck $? "10h agy statusline renders: $want"
 done
@@ -101,6 +101,10 @@ grep -qF 'proj @' "$FX/sl.out" && ! grep -qE 'session|week' "$FX/sl.out"; ck $? 
 # Before the first response: current_usage null, model null.
 slu '{"cwd":"/home/u/proj","product":"antigravity","model":null,"workspace":{"current_dir":"/home/u/proj"},"context_window":{"total_input_tokens":0,"context_window_size":1048576,"used_percentage":0,"current_usage":null}}' > "$FX/sl.out"
 [ "$(sed 's/ @.*//' "$FX/sl.out")" = proj ]; ck $? "10h agy statusline: null model and current_usage omit only their segments"
+# The one product check (#255): a payload with `product` keeps its window as sent; without it the Claude
+# derivation applies (10f, same numbers: 200k/400k).
+slu '{"product":"antigravity","context_window":{"total_input_tokens":200000,"context_window_size":1000000,"used_percentage":50}}' | grep -qF 'context 200k/1000k (50%)'
+ck $? "10h agy statusline: window as sent, not derived"
 # Escape injection: the ESC byte of a payload string never reaches the output.
 sl '{"product":"antigravity","model":{"display_name":"Ev\u001b[31mil"},"workspace":{"current_dir":"/x/a\u001b[2Jb"}}' > "$FX/sl.out"
 ! grep -qE "${E}\[(31m|2J)" "$FX/sl.out" && grep -qF 'Ev31mil' "$FX/sl.out"; ck $? "10h agy statusline: escape sequence in a string field stripped"

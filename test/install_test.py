@@ -1054,16 +1054,28 @@ def agy_settings_home(d, text):
     return home, f
 
 
+def agy_case(d, text):
+    """(clone, home, settings file, config dir) for one agy statusline case."""
+    home, f = agy_settings_home(d, text)
+    return make_clone(d).resolve(), home, f, Path(d) / 'cfg'
+
+
 def test_agy_keys_quote_the_script_with_the_absolute_clone_path():
     assert install.agy_keys(Path('/my clone')) == {'statusLine': {
         'type': 'command', 'command': '"/my clone/statusline/statusline-usage.sh"'}}
 
 
+def test_agy_keys_escape_what_sh_expands_inside_double_quotes():
+    command = install.agy_keys(Path('/a"b$c`d\\e'))['statusLine']['command']
+    assert command == '"/a\\"b\\$c\\`d\\\\e/statusline/statusline-usage.sh"', command
+    out = subprocess.run(['sh', '-c', 'printf %s ' + command], capture_output=True, text=True).stdout
+    assert out == '/a"b$c`d\\e/statusline/statusline-usage.sh'
+
+
 def test_agy_statusline_follows_the_users_keys_and_uninstall_restores_the_file():
     for text in USER_AGY:
         with tempfile.TemporaryDirectory() as d:
-            clone, (home, f) = make_clone(d).resolve(), agy_settings_home(d, text)
-            cfg = Path(d) / 'cfg'
+            clone, home, f, cfg = agy_case(d, text)
             assert run_cli(cfg, root=clone, home=home).returncode == 0
             got = json.loads(f.read_text())
             line = {'type': 'command', 'command': '"{}/statusline/statusline-usage.sh"'.format(clone)}
@@ -1081,8 +1093,7 @@ def test_a_users_own_agy_statusline_is_untouched_and_not_in_state():
     for text in ('{"statusLine": {"type": "command", "command": "~/mine.sh"}}',
                  '{"statusLine": {"enabled": false}}', '{"statusLine": true}'):
         with tempfile.TemporaryDirectory() as d:
-            clone, (home, f) = make_clone(d).resolve(), agy_settings_home(d, text)
-            cfg = Path(d) / 'cfg'
+            clone, home, f, cfg = agy_case(d, text)
             assert run_cli(cfg, root=clone, home=home).returncode == 0
             assert f.read_text() == text
             assert 'agy_keys' not in json.loads((cfg / '.flint-state.json').read_text())
@@ -1092,8 +1103,7 @@ def test_a_users_own_agy_statusline_is_untouched_and_not_in_state():
 
 def test_a_statusline_the_user_changed_after_install_stays_and_leaves_state():
     with tempfile.TemporaryDirectory() as d:
-        clone, (home, f) = make_clone(d).resolve(), agy_settings_home(d, '{"model": "x"}')
-        cfg = Path(d) / 'cfg'
+        clone, home, f, cfg = agy_case(d, '{"model": "x"}')
         assert run_cli(cfg, root=clone, home=home).returncode == 0
         mine = dict(json.loads(f.read_text()), statusLine={'type': 'command', 'command': 'mine.sh'})
         f.write_text(json.dumps(mine))
@@ -1133,8 +1143,7 @@ def test_invalid_agy_settings_abort_and_change_no_target():
     for text, why in (('{broken', 'is not valid JSON'), ('[]', 'is not a JSON object')):
         for args in ((), ('--uninstall',)):
             with tempfile.TemporaryDirectory() as d:
-                clone, (home, f) = make_clone(d).resolve(), agy_settings_home(d, '{"model": "x"}')
-                cfg = Path(d) / 'cfg'
+                clone, home, f, cfg = agy_case(d, '{"model": "x"}')
                 assert run_cli(cfg, root=clone, home=home).returncode == 0
                 f.write_text(text)
                 (cfg / 'settings.json').write_text('{"model": "mine"}')
@@ -1144,8 +1153,7 @@ def test_invalid_agy_settings_abort_and_change_no_target():
                 assert why in r.stderr and 'nothing was changed' in r.stderr, r.stderr
                 assert (snapshot(Path(d)), snapshot(home)) == before, (text, args)
     with tempfile.TemporaryDirectory() as d:      # never installed: install aborts before any write
-        clone, (home, f) = make_clone(d).resolve(), agy_settings_home(d, '{broken')
-        cfg = Path(d) / 'cfg'
+        clone, home, f, cfg = agy_case(d, '{broken')
         before = (snapshot(Path(d)), snapshot(home))
         assert run_cli(cfg, root=clone, home=home).returncode != 0
         assert (snapshot(Path(d)), snapshot(home)) == before

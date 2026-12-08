@@ -254,14 +254,19 @@ def remove_links(links):
 # skills.json, import_manifest.json, antigravity-cli/settings.json (except its
 # `statusLine` key, below). Never run
 # `agy plugin <sub> --help`: agy runs <sub> with `--help` as its argument.
-AGY_PRODUCTS = ('antigravity-cli', 'antigravity', 'antigravity-ide')   # CLI, App, IDE
+AGY_CLI = 'antigravity-cli'
+AGY_PRODUCTS = (AGY_CLI, 'antigravity', 'antigravity-ide')   # CLI, App, IDE
+
+
+def gemini_dir():
+    return Path.home() / '.gemini'
 
 
 def agy_pairs(sources):
     """When any Antigravity product dir exists: (re)write the flint plugin in
     the clone's cache, return [(plugin link, plugin)] plus one (link, source)
     per skill in sources (link_sources() triples). Else [], nothing written."""
-    gemini = Path.home() / '.gemini'
+    gemini = gemini_dir()
     if not any((gemini / p).is_dir() for p in AGY_PRODUCTS):
         return []
     plugin = CACHE / 'antigravity' / 'flint'
@@ -489,12 +494,14 @@ def write_texts(writes):
 # Same ownership rule as OPENCODE_KEYS: record in state `agy_keys`, own the value
 # only while the file holds it. Replaces the built-in line; agy reads it on restart.
 def agy_settings():
-    return Path.home() / '.gemini' / 'antigravity-cli' / 'settings.json'
+    return gemini_dir() / AGY_CLI / 'settings.json'
 
 
 def agy_keys(root=ROOT):
     script = (root / 'statusline' / 'statusline-usage.sh').as_posix()
-    return {'statusLine': {'type': 'command', 'command': '"{}"'.format(script)}}   # agy runs `sh -c`
+    # agy runs `sh -c`: double-quoted, with the four characters sh still expands inside quotes escaped.
+    return {'statusLine': {'type': 'command',
+                           'command': '"{}"'.format(re.sub(r'([\\"$`])', r'\\\1', script))}}
 
 
 def plan_agy(texts, keys, prev):
