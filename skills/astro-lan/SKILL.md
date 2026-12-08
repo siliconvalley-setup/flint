@@ -25,7 +25,7 @@ Run every command from the **repo root**: pidfiles, logs and locks live in the c
 2. **LAN IP.** `ipconfig getifaddr en0`; empty → `en1`.
 3. **Start.**
    - `dev`: copy the env assignments the `dev` script in `package.json` puts before `astro dev` (e.g. `CLOUDFLARE_ENV=dev`); without them the repo may run the wrong Worker entry. Run `<env> pnpm exec astro dev --background --host --port 4321`.
-   - `build`: `pnpm exec astro build` (bare build; `pnpm build` is the full gate, only on request). Config: `preview` script names `--config <file>` → pass it; else pass no `--config` (wrangler follows `.wrangler/deploy/config.json`, which the build writes). Run `wrangler-dev start [--config <file>] --persist-to .wrangler/state --ip 0.0.0.0 --port 8787`. Log: `.wrangler-dev.log`.
+   - `build`: `pnpm exec astro build` (bare build; `pnpm build` is the full gate, only on request). Config: `preview` script names `--config <file>` → pass it; else pass no `--config` (wrangler follows `.wrangler/deploy/config.json`, which the build writes). Run `wrangler-dev start [--config <file>] --ip 0.0.0.0 --port 8787`. Log: `.wrangler-dev.log`.
 4. **Verify**: report only after all three pass.
    - **Bind.** `lsof` shows `*:<port>`, `0.0.0.0:<port>` or `[::]:<port>`. `127.0.0.1` only = LAN-invisible → step 1.
    - **Liveness.** `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:<port>/`; `000` = booting, retry up to 60 s. **Entry route:** `/` when it answers 200 or redirects to the same host; else (404, or `Location` on another host) the first `.astro` file under `src/pages/` (sorted, no `[` in its path) that answers 200 or a same-host redirect; follow that redirect. Entry route answers 200.
