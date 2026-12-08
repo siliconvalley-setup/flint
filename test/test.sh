@@ -78,7 +78,7 @@ AGY_HEAD='"cwd":"/home/u/proj","product":"antigravity","model":{"id":"G","displa
 AGY_CTX='"context_window":{"total_input_tokens":88244,"total_output_tokens":61074,"context_window_size":1048576,"used_percentage":14.24,"remaining_percentage":85.76,"current_usage":{"input_tokens":63382,"output_tokens":346,"cache_creation_input_tokens":5000,"cache_read_input_tokens":20857}}'
 Q4="\"quota\":{\"3p-5h\":{\"remaining_fraction\":1,$NONE},\"3p-weekly\":{\"remaining_fraction\":1,$NONE},\"gemini-5h\":{\"remaining_fraction\":1,\"reset_time\":\"$FUT\",\"reset_in_seconds\":12600},\"gemini-weekly\":{\"remaining_fraction\":0.6267716,$WK}}"
 slu "{$AGY_HEAD,$AGY_CTX,$Q4}" > "$FX/sl.out"
-# `context 88k/1048k` pins today's display; #256 may reduce it to the percentage (running total?).
+# Payload from the agy docs example. #256 verified in a real session: `total_input_tokens` is the current fill (`used_percentage` x size), so `used/size` stays.
 for want in 'Gemini 4 Neon (High) · high' 'proj @' 'context 88k/1048k (14%)' 'session 0% ↺3h' 'week 37% ↺Sat 21:56' 'cache hit 81%'; do
     grep -qF "$want" "$FX/sl.out"; ck $? "10h agy statusline renders: $want"
 done
