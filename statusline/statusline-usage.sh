@@ -132,8 +132,7 @@ elif [ "$WORKDIR" != "-" ]; then addseg "$WORKDIR"
 elif [ -n "$HOST" ]; then addseg "${C_DIM}${HOST}${C_RST}"; fi
 
 # --- Context: used/auto-compact window (pct). Color by absolute tokens used, not pct — the same
-# on a 200k or 1M window, on the handoff mod meter scale: blue ≤250k, yellow ≤275k,
-# orange ≤300k, red >300k. ---
+# on a 200k or 1M window: blue ≤250k, yellow ≤275k, orange ≤300k, red >300k. ---
 ctx_color() {
   if   [ "$1" -gt 300000 ]; then printf '%s' "$C_RED"
   elif [ "$1" -gt 275000 ]; then printf '%s' "$C_ORG"

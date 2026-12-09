@@ -43,8 +43,6 @@ Glossary only. No implementation details.
   The unit a handoff tracks; never split over two handoffs.
 - **subject** — the short, specific name of a work line, by which the owner
   finds and resumes its handoff.
-- **meter** — the in-session notes on main-thread context size: a warning,
-  then an order to hand off.
 - **lane** — one stream of model requests for cache accounting: the main
   conversation, or one agent type. `tokscan` reports cache lifetime per lane.
 - **keep-alive tick** — a background `sleep 3000` that the main conversation
