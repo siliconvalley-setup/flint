@@ -15,7 +15,7 @@ Handoff catalog, user-invoked only. Decision: ADR [0004](../adr/0004-handoff-cat
 
 - Commands: `/handoff` write or update, `/handoff list [--all]`, `/handoff resume [words|nº]`.
 - Store: `${CLAUDE_CONFIG_DIR:-~/.claude}/handoffs/<working dir, non-alphanumeric → ->/`. One `.md` per work line; `status: open` in frontmatter marks open work.
-- No hook: no context meter, no session-start line. The model never calls the skill on its own: `disable-model-invocation: true` (Claude Code, OpenCode, `agy`) and `allow_implicit_invocation: false` (`agents/openai.yaml`).
+- No hook: no context meter, no session-start line. The model never calls the skill on its own: `disable-model-invocation: true` (Claude Code, OpenCode; `agy` parses it in its binary, runtime check pending) and `allow_implicit_invocation: false` (`agents/openai.yaml`).
 
 ## sleep-guard (`mods/sleep-guard/`)
 
