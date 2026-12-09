@@ -20,7 +20,7 @@ One step: `ctx7 search "<query>"`. Or `ctx7 library <name>` → id (`/` prefix r
 Search bridge `127.0.0.1:3002`. Search = Google AI Overview + Google + DuckDuckGo via the operator's Chromium. Walled sites (Reddit as old.reddit, Facebook, X, Glassdoor, G2, LinkedIn) read through it; other pages via the Page reader. Quote URLs.
 - Find: `firecrawl search "<query>" --limit <n> --json -o /tmp/fc-search.json` (`warning` shows only with `--json`). Recent: `--tbs qdr:d|w|m|y`. Item 1 can be the Google AI Overview (`url` = Google search URL): answer text, not a page.
 - Pace: ≤ 20 searches per 15 min, ≤ 60 per 60 min, all users together. Same query within 1 h = cache.
-- Budget: before each batch of searches, `curl -s -m 5 http://127.0.0.1:3002/health | jq -c '{caps: .caps.search, pace, cooldowns, browser: .pageReader.browser}'`; plan ≤ free slots. `browser` ≠ `ok` → reads without `--wait-for`; JavaScript pages → browser steps. Run searches one at a time: a burst gets 429 `SEARCH_QUEUE_FULL`.
+- Budget: before each batch of searches, `curl -s -m 5 http://127.0.0.1:3002/health | jq -c '{caps: .caps.search, pace, cooldowns, operator: .operatorBrowser.reachable, browser: .pageReader.browser}'`; plan ≤ free slots. `operator` false = Chromium closed or without CDP → no `firecrawl search` (each spends a slot and fails `503`); browser search; tell the human: "Chromium sem CDP 9222: feche com Cmd+Q, ele reabre com CDP". `browser` ≠ `ok` → reads without `--wait-for`; JavaScript pages → browser steps. Run searches one at a time: a burst gets 429 `SEARCH_QUEUE_FULL`.
 - Wait for a slot: Bash `run_in_background: true`, `until curl -s -m 5 http://127.0.0.1:3002/health | jq -e '[.caps.search[] | .used < .max] | all' >/dev/null; do sleep 15; done`; read pages meanwhile. Foreground `sleep` is blocked.
 - Search + read: add `--scrape --scrape-formats markdown`.
 - Page text: `firecrawl scrape "<url>" --only-main-content --wait-for 5000 -o /tmp/fc-<site>.md`.
@@ -29,11 +29,12 @@ Search bridge `127.0.0.1:3002`. Search = Google AI Overview + Google + DuckDuckG
 - Formats: `markdown`, `html`, `links`, `json`; `rawHtml`, `screenshot` off Walled sites only.
 - Warning (`> [!WARNING]` atop markdown, or `warning`): use the content; tell the human in the final reply. `<Source>: 0 results; <Other> results only` = half coverage, not "nothing exists".
 - Failures (no retry): search `data.web` empty → reword once, then browser search. Scrape = no output file (`-o` writes nothing on error), empty `title`, loader/bot text ("Loading…", "Compiling…", "Making sure you're not a bot"), all fields empty, or markdown < ~200 B → browser steps.
-- Errors print `Error: <text>` and exit 1; the text names cause and action:
+- Errors print `Error: <text>` and exit 1; the text names cause and action. `firecrawl search` prints only `Request failed with status code <n>` (CLI 1.30.0 drops the text): before any retry, `curl -s -m 5 http://127.0.0.1:3002/health | jq -c .lastSearchFailure` (same `status`, `at` within the last minute) gives the text; act on it:
   - cap → wait the time in the text.
-  - `Request failed with status code 429` (no cause text) = cap or queue full → stop every queued search; wait for a slot (above).
+  - cap or queue full (429) → stop every queued search; wait for a slot (above).
   - both Search sources in Cooldown → wait the time in the text; no browser search.
-  - Search sources failed, or "open Chromium" → browser search; tell the human.
+  - Search sources failed → browser search; tell the human.
+  - Operator browser down (Chromium closed or without CDP, "Cmd+Q") → no more searches; browser search; tell the human the text.
   - "log in to <site>", "private area" → stop; tell the human; never reach it another way.
   - site in Cooldown → skip that site or wait; tell the human.
   - other wall → browser steps. Queue timeout → retry once. Unsupported option → drop it.
