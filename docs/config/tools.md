@@ -1,7 +1,7 @@
 ---
 type: Component
 title: Mods and tools
-description: handoff mod, sleep-guard mod, mod type check, lsp mod, TokenEconomizer plugin, tokscan cost report, skill-drift upstream sync — requirements and use.
+description: handoff skill, sleep-guard mod, mod type check, lsp mod, TokenEconomizer plugin, tokscan cost report, skill-drift upstream sync — requirements and use.
 tags: [config, mods, tools]
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:26:14Z }
@@ -9,21 +9,19 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:26:14Z }
 
 # Mods and tools
 
-## handoff (`mods/handoff/` + `skills/handoff/`)
+## handoff (`skills/handoff/`)
 
-Context meter + handoff catalog. Decision: ADR [0004](../adr/0004-handoff-catalog.md).
+Handoff catalog, user-invoked only. Decision: ADR [0004](../adr/0004-handoff-catalog.md).
 
-- Meter: main-thread context past 250k → one warning; past 300k → one order to run `/handoff`. Once per upward crossing; drop or compaction re-arms.
-- Session start (not compaction): one line `N open handoffs for this directory: run /handoff list`, only when N > 0.
-- Store: `${CLAUDE_CONFIG_DIR:-~/.claude}/handoffs/<working dir, non-alphanumeric → ->/`. One `.md` per work line; `status: open` in frontmatter counts.
-- Skill: `/handoff` write or update, `/handoff list [--all]`, `/handoff resume [words|nº]`.
-- Missing store or unreadable file → no line, no error. Store that cannot be listed → runtime skips hook and shows the error.
+- Commands: `/handoff` write or update, `/handoff list [--all]`, `/handoff resume [words|nº]`.
+- Store: `${CLAUDE_CONFIG_DIR:-~/.claude}/handoffs/<working dir, non-alphanumeric → ->/`. One `.md` per work line; `status: open` in frontmatter marks open work.
+- No hook: no context meter, no session-start line. The model never calls the skill on its own: `disable-model-invocation: true` (Claude Code, OpenCode; `agy` parses it in its binary, runtime check pending) and `allow_implicit_invocation: false` (`agents/openai.yaml`).
 
 ## sleep-guard (`mods/sleep-guard/`)
 
 Wait and stop rules on Bash calls, main conversation and every subagent. Decision lives in vmCODE `docs/adr/sleep-guard.md`.
 
-## Mod type check (`handoff`, `sleep-guard`)
+## Mod type check (`sleep-guard`)
 
 Each mod `tsconfig.json` extends `.claude-plugin/types/tsconfig.json`. The engine writes that dir (types `claude-code`, `claude-code-tools`, `claude-code-mcp`, own `.gitignore` = `*`): never in git.
 

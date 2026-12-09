@@ -1,7 +1,8 @@
 ---
 name: handoff
-description: "Write, list or resume handoffs: one Markdown doc per work line so a new session continues it. Use on the handoff mod's 300k order, when the user wants to save state for a later session, or to see or pick up open work."
+description: "Write, list or resume handoffs: one Markdown doc per work line so a new session continues it. User-invoked only: the user runs /handoff to save state for a later session, or to see or pick up open work."
 argument-hint: "[list [--all] | resume [words|nº]]"
+disable-model-invocation: true
 ---
 
 A **handoff** = one doc per **work line** (one task, research or decision thread across sessions). New session reads it and continues with no access to old transcript. One work line, one file: update, never duplicate.

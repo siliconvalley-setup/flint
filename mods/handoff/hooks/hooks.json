@@ -1,4 +1,0 @@
-{
-  "description": "The handoff hooks module",
-  "modules": ["./register.ts"]
-}

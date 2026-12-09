@@ -160,7 +160,8 @@ Output style does not reach this cost.
 - Amended 2026-11-07 (#70). Context meter (warning 150k, ai-memory handoff
   order 200k) left token-budget mod. Meter part Superseded 2026-11-07 by
   [ADR 0004](./0004-handoff-catalog.md): handoff mod, 250k/300k, order runs
-  `/handoff`. token-budget keeps placeholders and fork guard.
+  `/handoff`. token-budget keeps placeholders and fork guard. Handoff mod
+  removed 2026-12-09 (ADR 0004 Decision 1 amended).
 - Amended 2026-12-01 (owner). `env.sh` drops `BASH_MAX_OUTPUT_LENGTH`: Bash
   window = Claude Code default. #79 16,384 measure Superseded; no new measure.
 

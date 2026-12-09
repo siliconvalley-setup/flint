@@ -1,5 +1,8 @@
 # Update Log
 
+## 2026-12-09
+- **Handoff mod removed; `/handoff` user-invoked only** (owner, [ADR 0004](adr/0004-handoff-catalog.md) Decisions 1 and 2 amended): `mods/handoff/` deleted (250k warning, 300k `/handoff` order, session-start open-handoff line, its tests); the next `./install.sh` drops it from `CLAUDE_CODE_PLUGIN_DIRS`. `skills/handoff/SKILL.md` gains `disable-model-invocation: true` (Claude Code; OpenCode 2.4.4 docs; `agy` 1.5.27 binary parses the field, runtime check pending) and loses the 300k trigger in `description`; `agents/openai.yaml` `allow_implicit_invocation: false`. The statusline keeps its 250k/275k/300k colours. GLOSSARY drops **meter**; `config/tools.md` handoff section rewritten.
+
 ## 2026-12-08
 - **Review fixes for the `agy` statusline** (#254, #255, #256): the `statusLine` command escapes `\`, `"`, `$` and a backtick in the clone path (round-trip test through `sh -c`); `agy_settings()` and `agy_pairs()` share `gemini_dir()` and `AGY_CLI`; the script helpers `q` and `qwin` became `quota` and `quota_window`; the stale "open fact" line left the #255 entry; a 10h test pins the one product check (window as sent with `product`, derived without); the `install_test.py` agy cases share `agy_case()`. The one product check and the reset tie-break are spec deviations: recorded on #254.
 - **agy context tokens verified** (#256, spec #254): in a real `agy` 1.5.26 session `context_window.total_input_tokens` equals `used_percentage` × `context_window_size` / 100 (33690, then 33942) and grew by 252 between turns, so it is the current fill, not a running total. The `used/size (pct%)` segment stays. No code change.
