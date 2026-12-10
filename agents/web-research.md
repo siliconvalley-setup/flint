@@ -8,6 +8,7 @@ tools: Bash
 omitClaudeMd: true
 skills:
   - web-search
+  - web-research-contract
 color: green
 hooks:
   PreToolUse:
