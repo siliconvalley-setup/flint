@@ -51,6 +51,10 @@ Facts from the Claude Code tools reference (code.claude.com `tools-reference`, r
 - The install test asserts that neither tool is in forced deny after an install that started with both in the user's list. A later edit cannot put them back silently.
 - `rules/available_tools.md` still says to load skill `web-search` before the first web call of a session (owner item 42 keeps that rule).
 
+## Amendment 2026-12-10 — web-research on the MCP tools (#277)
+
+Agent `web-research` no longer keeps `tools: Bash` only: it adds the `search`, `read` and `map` tools of MCP server `search-bridge`, and the guard denies the `firecrawl` CLI to it. The **Web** fallback row now reads: native tool fails or is blocked → MCP `search`, `read`, `map`, then browser search and reads; `firecrawl` CLI for scripts and humans. Details: [ADR 0005](./0005-no-native-web-tools.md), amendment 2026-12-10 (#277). The skill `web-search` line on the agent's route belongs to the silicon-valley stack pack (silicon-valley#344).
+
 ## Rollback
 
 Add `WebFetch` and `WebSearch` back to `settings.json` `permissions.deny`, invert the assert in `test/install_test.py`, restore the two route lines, then run `./install.sh`.
