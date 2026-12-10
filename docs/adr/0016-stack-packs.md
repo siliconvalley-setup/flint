@@ -58,3 +58,4 @@ The consumer silicon-valley installs the toolchain with Nix, so every tool resol
 - flint's own scripts that an agent runs in the sandbox (validator, guard) need the clone readable. flint declares that need through the same mapping.
 - The Antigravity App and IDE keep permissions outside `settings.json` (undocumented). The mapping covers the `agy` CLI only, until that store is known.
 - The Search bridge answered 400 from inside the sandbox. Agent `web-research` in `agy` waits for that fix.
+- Distribution (Decision 4) landed with #269: [installer](../config/installer.md), section Stack pack. flint maps its own need only when a pack is set, so a run without a pack writes what it wrote before.
