@@ -13,9 +13,17 @@ Glossary only. No implementation details.
 - **canonical home** — this repo. Edits happen here only; a consumer never
   edits a vendored copy in place.
 - **consumer** — a repo/system that uses flint: clones flint and runs the
-  installer (silicon-valley, on its agent account).
+  installer (silicon-valley, on its agent account). It may ship a stack pack.
 - **config** — what flint ships: skills, agents, rules, output styles,
   settings policy, plugins, mods, statusline, env.
+- **stack** — the tools and services a consumer installs for the agents
+  (silicon-valley: Nix toolchain, Local web stack, Memory server). Not config:
+  stack facts live with the stack (ADR [0016](docs/adr/0016-stack-packs.md)).
+- **stack pack** — the agent-facing part of a stack, shipped by its consumer:
+  skills about the stack and its sandbox needs. The installer distributes it
+  to every target.
+- **sandbox need** — a path or host that agent commands must reach inside a
+  product's terminal sandbox, declared by a stack pack or by flint.
 - **statusline** — `statusline/statusline-usage.sh`: one script, one palette,
   for the Claude Code payload and the `agy` CLI payload.
 - **installer** — `install.py` (via `install.sh`): applies the config to

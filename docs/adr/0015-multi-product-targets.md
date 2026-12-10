@@ -8,7 +8,7 @@ status: stable
 
 # ADR 0015 — Multi-product targets
 
-Date: 2026-12-07 · Status: accepted · Issue: #239 (epic #97, owner decision 2026-12-07) · Supersedes: Decision 1 of ADR [0010](./0010-claude-code-only.md) · Amended: 2026-12-08, Decision 6 (#255, spec #254)
+Date: 2026-12-07 · Status: accepted · Issue: #239 (epic #97, owner decision 2026-12-07) · Supersedes: Decision 1 of ADR [0010](./0010-claude-code-only.md) · Amended: 2026-12-08, Decision 6 (#255, spec #254); 2026-12-10, Decision 6 (ADR [0016](./0016-stack-packs.md))
 
 ## Context
 
@@ -43,7 +43,7 @@ ADR 0010 dropped Chat and Cowork because flint fed them derivados: lossy copies 
    - Include targets stay outside the plugin's `rules/`: agy loads every file there as a rule, and a file without `trigger` never applies.
 5. `.flint-state.json` in the Claude config dir stays the only ownership record for every target. Its `links` hold any absolute path, so the Antigravity link and the skill links need no new key. OpenCode adds one key, `list_entries`, for the `instructions` entries flint appends; its per-file record also holds the top-level keys flint sets where absent (`keys`, #249). `agy` adds `agy_keys` for its one key (Decision 6).
 6. flint never writes files that belong to a product or to another tool:
-   - Antigravity: `~/.gemini/config/config.json`, `hooks.json`, `plugins.json`, `skills.json`, `import_manifest.json`, and `~/.gemini/antigravity-cli/settings.json` except its `statusLine` key. flint sets that one key where absent (a user value is never touched), only when the file exists, and removes it on `--uninstall` while it still holds flint's value. State: `agy_keys`.
+   - Antigravity: `~/.gemini/config/config.json`, `hooks.json`, `plugins.json`, `skills.json`, `import_manifest.json`, and `~/.gemini/antigravity-cli/settings.json` except its `statusLine` key. flint sets that one key where absent (a user value is never touched), only when the file exists, and removes it on `--uninstall` while it still holds flint's value. State: `agy_keys`. Since ADR [0016](./0016-stack-packs.md), flint also appends the `permissions.allow` entries that sandbox needs map to, and removes only its own.
    - OpenCode: `opencode.jsonc`, `cli.json`, `service.json`, `AGENTS.md`, `plugins/`.
 7. No `--target` flag: no story needs it, and `agy plugin disable flint` is the native toggle. The Windows gate (ADR [0011](./0011-remove-style-hook-and-windows.md)) is unchanged: no target is written there.
 
