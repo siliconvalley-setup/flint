@@ -59,3 +59,4 @@ The consumer silicon-valley installs the toolchain with Nix, so every tool resol
 - The Antigravity App and IDE keep permissions outside `settings.json` (undocumented). The mapping covers the `agy` CLI only, until that store is known.
 - The Search bridge answered 400 from inside the sandbox. Agent `web-research` in `agy` waits for that fix.
 - Distribution (Decision 4) landed with #269: [installer](../config/installer.md), section Stack pack. flint maps its own need only when a pack is set, so a run without a pack writes what it wrote before.
+- Placement (Decision 5) landed with #270. flint deleted its `toolchain-installed` and `web-search` skills, so the pack's copies are linked with no `shadowed` warning. The `web-research/v1` section, `validate.py` and the guard moved unchanged to flint skill `web-research-contract`. Agent `web-research` preloads both `web-search` and `web-research-contract`. A machine without a pack has neither stack skill.
