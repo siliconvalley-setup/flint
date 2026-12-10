@@ -42,7 +42,7 @@ HEREDOC = re.compile(r"<<-?\s*([\"']?)(\w+)\1[^\n]*\n.*?\n[ \t]*\2[ \t]*(?=\n|$)
 
 # Start of a command: line start, separator, subshell, or a word that runs
 # the next word. Optional VAR=value prefixes.
-CMD = r"(?:^|[;&|(){}\n`]|\$\(|\b(?:do|then|else|xargs|time|nohup)\s)\s*(?:\w+=\S*\s+)*"
+CMD = r"(?:^|[;&|(){}\n`]|\$\(|\b(?:do|then|else|xargs|time|nohup|command)\s)\s*(?:\w+=\S*\s+)*"
 # Path outside /tmp: absolute or home-relative, optional leading quote.
 OUT = r"[\"']?(?!/tmp/|/private/tmp/|/dev/null)(?:/|~|\$HOME|\$\{HOME\})"
 TAIL = (
@@ -71,13 +71,14 @@ def validator_run(cmd):
     return os.path.realpath(os.path.expanduser(path)) == os.path.realpath(mine)
 
 
-# Allow rule (flint#277): the whole command is one or more `cp <saved file>
-# /tmp/wr-<run>/<name>`, joined by `&&`, `;` or newlines. Saved file = what
-# MCP `read` with `save: true` prints: the bridge's root `search-bridge/` in
-# agent's per-user temp dir (`/var/folders/<x>/<y>/T/`), 128 random bits in hex.
+# Allow rule, checked first (flint#277): MCP `read` with `save: true` writes
+# the page outside /tmp, in the bridge's root `search-bridge/` of agent's
+# per-user temp dir (`/var/folders/<x>/<y>/T/`, 128 random bits in hex), and
+# the result needs it under the run dir; "file change outside /tmp" below
+# would deny that cp. Whole command = such cps joined by `&&`, nothing else.
 SAVED_COPY = (r"cp /var/folders/[\w+]+/[\w+]+/T/search-bridge/[0-9a-f]{32}\.md "
               r"/tmp/wr-[\w-]+/[\w.-]+")
-SAVED_COPIES = re.compile(SAVED_COPY + r"(?:\s*(?:&&|;|\n)\s*" + SAVED_COPY + r")*", re.ASCII)
+SAVED_COPIES = re.compile(SAVED_COPY + r"(?: && " + SAVED_COPY + r")*", re.ASCII)
 
 
 def saved_copy(cmd):
@@ -110,7 +111,9 @@ RULES = [
      "paid or account API CLI."),
     (r"9222",
      "operator Chromium CDP: only for a task the human asks in their session."),
-    (CMD + r"firecrawl\b|(?:127\.0\.0\.1|localhost|\[::1\]|0\.0\.0\.0):3002\b",
+    # shortcut: text match; a renamed copy of the binary or a port held
+    # in a variable passes. Upgrade if a run shows such a call.
+    (CMD + r"(?:\\|\S*/)?firecrawl\b|(?:^|[\s/@'\"])[^\s/:'\"]*(?:\[[^\]\s]*\])?:3002\b",
      "firecrawl CLI or Search bridge HTTP API: search and read through the "
      "MCP tools search, read, map (server search-bridge)."),
     (CMD + r"curl\b(?![^;&|\n]*\s(?:-[a-zA-Z]*G|--get)\b)[^;&|\n]*\s(?:-d|--data\S*|-F|--form\S*|-T|--upload-file|"

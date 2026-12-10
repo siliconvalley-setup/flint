@@ -169,6 +169,8 @@ gv deny 'firecrawl search "git tutorial for beginners" --limit 8 --json -o /tmp/
 gv deny 'for n in 1 2; do firecrawl scrape https://x.example/p -o /tmp/wr-a/p.md & done; wait' 'firecrawl in a loop'
 gv deny 'curl -s -m 5 http://127.0.0.1:3002/health | jq -c .caps' 'bridge HTTP API'
 gv deny 'curl -sS "http://localhost:3002/v2/map" -o /tmp/wr-a/m.json' 'bridge HTTP API by host name'
+gv deny 'command /opt/homebrew/bin/firecrawl scrape https://x.example/p' 'firecrawl by path'
+gv deny 'curl -s http://127.1:3002/health' 'bridge HTTP API, short loopback'
 gv allow 'curl -sS -G "https://x.example/item/3002" -o /tmp/wr-a/i.json' 'port-like number in a URL path'
 # cp of a file saved by MCP read (the bridge's root in agent's per-user temp dir) into the run dir.
 SV=/var/folders/jd/6cwpfs3x2nb0kbhl28ss2cp40000gp/T/search-bridge
@@ -179,6 +181,7 @@ gv deny "cp $SV/$H.md /Users/agent/p-1.md" 'cp saved file outside /tmp'
 gv deny "cp $SV/$H.md /tmp/x/p-1.md" 'cp saved file outside a run dir'
 gv deny "cp $SV/$H.md /tmp/wr-a/../../Users/agent/p.md" 'cp saved file with ..'
 gv deny "cp $SV/$H.md /tmp/wr-a/p-1.md; rm -rf ~/flint" 'cp saved file + separator'
+gv deny "cp $SV/$H.md /tmp/wr-a/p-1.md; cp $SV/$H.md /tmp/wr-a/p-2.md" 'cp saved files joined by ;'
 gv deny "cp -R $SV /tmp/wr-a/all" 'cp the whole save root'
 gv deny "cp /var/folders/jd/6cwpfs3x2nb0kbhl28ss2cp40000gp/T/other/$H.md /tmp/wr-a/p-1.md" 'cp from another temp folder'
 gv allow "curl -sSL -A 'Mozilla/5.0' -o /tmp/wr-a/a.pdf \"https://x/a.pdf\" && pdftotext -layout /tmp/wr-a/a.pdf /tmp/wr-a/a.txt" 'pdf'
