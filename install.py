@@ -75,17 +75,14 @@ def link_sources(root=ROOT, pack=None):
         out += [('skills', d.name, d) for d in sorted(skills.iterdir())
                 if (d / 'SKILL.md').is_file()]
     local = {name for _, name, _ in out}
-    for d in external_skills(root / '.cache'):
-        if d.name in local:
-            warn('external skill {} shadowed by the local one'.format(d.name))
-        else:
-            out.append(('skills', d.name, d))
-            local.add(d.name)
-    for d in pack_skills(pack):
-        if d.name in local:
-            warn('stack pack skill {} shadowed by flint\'s'.format(d.name))
-        else:
-            out.append(('skills', d.name, d))
+    for dirs, shadowed in ((external_skills(root / '.cache'), 'external skill {} shadowed by the local one'),
+                           (pack_skills(pack), "stack pack skill {} shadowed by flint's")):
+        for d in dirs:
+            if d.name in local:
+                warn(shadowed.format(d.name))
+            else:
+                out.append(('skills', d.name, d))
+                local.add(d.name)
     for kind in ('agents', 'rules', 'output-styles'):
         src = root / kind
         if src.is_dir():
@@ -587,8 +584,9 @@ def apply_allow(text, entries, prev, owns_key, owns_parent):
     no file: nothing). `permissions` is created only to write and goes when
     flint created it (owns_parent) and flint's removal empties it. Returns
     (text, entries added, owns `allow`, owns `permissions`); a non-object
-    `permissions` or a non-list `allow` is the user's: (text, None, ...)."""
-    if not text:
+    `permissions` or a non-list `allow` is the user's: (text, None, ...).
+    Nothing to add or cut: no edit, no warning (a run without a pack)."""
+    if not (text and (entries or prev)):
         return text, [], False, False
     top = _top(text)
     m = max((n for n, t in enumerate(top) if t[0] == 'permissions'), default=None)  # last wins
@@ -623,7 +621,7 @@ def plan_agy(texts, keys, allow, prev):
             new, allow, rec.get('allow', []), rec.get('created_key', False),
             rec.get('created_parent', False))
         if added is None:
-            warn('{}: `permissions.allow` is not a list; left as is'.format(p))
+            warn('{}: `permissions` is not an object with an `allow` list; left as is'.format(p))
             added = []
         if new != text:
             writes[p] = new

@@ -1341,7 +1341,12 @@ def test_a_non_object_permissions_or_non_list_allow_is_the_users_and_stays():
             r = run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack))
             assert r.returncode == 0, r.stderr
             assert json.loads(f.read_text())['permissions'] == json.loads(text)['permissions']
-            assert '`permissions.allow` is not a list; left as is' in r.stderr, r.stderr
+            warning = '{}: `permissions` is not an object with an `allow` list; left as is'.format(f)
+            assert warning in r.stderr, r.stderr
+            for args in ((), ('--uninstall',)):                    # no pack: not read, no warning
+                r = run_cli(cfg, *args, root=clone, home=home)
+                assert r.returncode == 0 and '`permissions`' not in r.stderr, (args, r.stderr)
+                assert json.loads(f.read_text())['permissions'] == json.loads(text)['permissions']
 
 
 def test_a_pack_path_that_is_no_dir_is_warned_and_ignored():
