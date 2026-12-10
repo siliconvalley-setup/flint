@@ -13,7 +13,7 @@ Edits here propagate. Repo private: consumer needs read access. Decision: ADR [0
 
 | Consumer | Takes | Update path |
 |---|---|---|
-| silicon-valley | whole config, `main`; clone on agent account | `git pull && ./install.sh` on `update` |
+| silicon-valley | whole config, `main`; clone on agent account; ships a stack pack named in `FLINT_STACK_PACK` ([ADR 0016](../adr/0016-stack-packs.md)) | `git pull && ./install.sh` on `update` |
 
 Former consumer: vmCODE dropped flint 2026-08-30 (vmCODE `4bbad85`, #165); it ships its own style hook. No pinned-tag consumer remains: flint ships no style hook or ruleset since ADR [0011](../adr/0011-remove-style-hook-and-windows.md).
 
