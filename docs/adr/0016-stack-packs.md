@@ -54,9 +54,9 @@ The consumer silicon-valley installs the toolchain with Nix, so every tool resol
 
 ## Consequences
 
-- One `read` need, `/nix/store`, makes every Nix tool visible. silicon-valley points `RIPGREP_CONFIG_PATH` at the ripgreprc store path, so no need covers `~/.config`, where the secrets registry writes.
+- One `read` need, `/nix/store`, makes every Nix tool visible. silicon-valley points `RIPGREP_CONFIG_PATH` at a stable profile path that resolves into `/nix/store` (silicon-valley#334), so no need covers `~/.config`, where the secrets registry writes, and a shell opened before an apply keeps a live path.
 - flint's own scripts that an agent runs in the sandbox (validator, guard) need the clone readable. flint declares that need through the same mapping.
 - The Antigravity App and IDE keep permissions outside `settings.json` (undocumented). The mapping covers the `agy` CLI only, until that store is known.
-- The Search bridge answered 400 from inside the sandbox. Agent `web-research` in `agy` waits for that fix.
+- A `net` need cannot reach a local service: the `agy` sandbox proxy refuses a direct IP (`400 Direct IP access is not allowed`) and an unlisted port (`403`), by design (silicon-valley#330). Agent `web-research` in `agy` reaches the Search bridge through MCP tools instead (silicon-valley#335, #276, #277).
 - Distribution (Decision 4) landed with #269: [installer](../config/installer.md), section Stack pack. flint maps its own need only when a pack is set, so a run without a pack writes what it wrote before.
 - Placement (Decision 5) landed with #270. flint deleted its `toolchain-installed` and `web-search` skills, so the pack's copies are linked with no `shadowed` warning. The `web-research/v1` section, `validate.py` and the guard moved unchanged to flint skill `web-research-contract`. Agent `web-research` preloads both `web-search` and `web-research-contract`. A machine without a pack has neither stack skill.
