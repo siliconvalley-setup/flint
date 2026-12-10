@@ -158,6 +158,23 @@ Spec and ticket: #151 (owner decisions on the ticket). Builds on the amendment a
 
 #270, [ADR 0016](./0016-stack-packs.md) Decision 5. The silicon-valley stack pack now ships skill `web-search` (Local web stack half only) and skill `toolchain-installed`; flint deleted its copies. The `web-research/v1` section, `validate.py`, `guard.sh` and `guard.py` moved unchanged to flint skill `web-research-contract` (`skills/web-research-contract/`). Agent `web-research` preloads both skills; its guard hook, the stamp and check commands, `rules/available_tools.md` and skill `research` name the new dir. The decisions above stand.
 
+## Amendment 2026-12-10 (#277) — web-research on the Search bridge MCP tools
+
+Epic silicon-valley#335 (MCP front on the Search bridge), rollout step "Claude Code last", after the `agy` end-to-end check (silicon-valley#343). Builds on the amendments above.
+
+- **Tools**: agent `web-research` = `tools: Bash, mcp__search-bridge__search, mcp__search-bridge__read, mcp__search-bridge__map` (Claude Code names MCP tools `mcp__<server>__<tool>`; the installer registers server `search-bridge` from the stack pack, #276). Search = `search {query, limit: 8}`; reads = `read {url, save: true}`; URL lists = `map`. The agent uses web-search section **search-bridge**, never **firecrawl**.
+- **Saved files**: the bridge names the file (`file:` line, in `agent`'s per-user temp dir, `search-bridge/<32 hex>.md`). The agent copies it at once with `cp <file> <dir>/p-<n>.md`; `file` in the result = the copy, so every file stays under `dir`. `SAVE_REFUSED` / `SAVE_FAILED` = no quote from that page, one `gaps` item. PDFs keep `curl` + `pdftotext` (`via: curl`).
+- **Budget**: the last line of each `search` result (`Search budget: …`), not `/health`. Before the first search: ≤ 3 queries. Cap or queue errors: wait the time in the error text (background `sleep`).
+- **Contract stays `web-research/v1`** (no breaking change, validator unchanged). `via` always named the bridge path that read the page; MCP `read` prints it: `path: page-reader` → `firecrawl` (the Page reader is Firecrawl Local), `path: walled` → `walled`. `cost.reads` counts the same way. Renaming `firecrawl` to `page-reader` would break every v1 result and caller doc for a label; not done. `queries[].engines` and `serp.engines` = `[]`: the MCP `search` text names no engine.
+- **Guard**: a second exact allow, checked first: the whole command is `cp /var/folders/<x>/<y>/T/search-bridge/<32 hex>.md /tmp/wr-<run>/<name>`, alone or joined by ` && `; no `..`. New deny: the `firecrawl` CLI (also by path, `\firecrawl`, `command firecrawl`) and any host on port 3002 (the bridge HTTP API). `command` joins the runner words that start a command for every rule. Test 18: 13 new cases; the 3 firecrawl and `/health` allows became denies; the output-outside-/tmp case now uses `curl`.
+- **Routing**: `rules/available_tools.md` **Web**: native tool fails or is blocked → MCP `search`, `read`, `map`, then browser search and reads; `firecrawl` CLI for scripts and humans.
+- **Live eval 2026-12-10** (agent_version `2026-12-10.3`, Claude Code 2.1.332, `search-bridge` registered and Connected; 14 cases, one fresh `claude -p` haiku relay each, ≤ 2 at once): 14 of 14 pass `check`; 13 of 14 meet expectations (`macos-28-date` misses the newest-release quote, as in the 2026-11-28 runs); 17 searches, 0 cap errors. Every search and page read went through `mcp__search-bridge__search` / `read`; 0 `firecrawl` or bridge HTTP calls; 1 PDF by `curl`. Earlier probes on `2026-12-10.2` (`read-tailwind-dark`): `check` exit 0 with and without the guard.
+- Eval findings:
+  - A cp call denied in 3 of 14 runs: `cd <dir> && cp …`, `cd <save root> && cp <name> …`, `cp …; cd …; rg …`. Each run recovered on the next call. The prompt names the bare form (`2026-12-10.3`); the guard stays exact.
+  - A project-scope agent copy (`<project>/.claude/agents/`) runs without its frontmatter hooks until the folder is trusted: probe 1 ran unguarded. Eval a branch prompt with `claude -p --agents <file.json>` (CLI agents keep their hooks), guard and validator paths pointed at the branch checkout.
+  - Each `read` also returns the first chunk inline (≤ 40,000 characters); the agent quotes from the copy only. Context per read is higher than the old `firecrawl scrape -o`.
+- Open: skill `web-search` (silicon-valley stack pack) still says "Agent `web-research` (Bash only) always takes section **firecrawl**"; silicon-valley#344 owns that line. The agent prompt overrides it.
+
 ## Rollback
 
 Remove `WebSearch` from `settings.json` `permissions.deny` and its assert in
