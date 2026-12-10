@@ -1216,6 +1216,8 @@ def install(cfg, state):
     mcp_prev, wanted = state.get('mcp_servers', {}), {}
     if servers:
         cc_json, agy_mcp = claude_json(), agy_mcp_config()
+        # shortcut: a running Claude Code may write its in-memory copy over this edit
+        # (lost update); move to `claude mcp add-json --scope user` if that bites.
         if cc_json.is_file():         # Claude Code writes it on first start
             wanted[str(cc_json)] = {n: {'type': 'http', 'url': v['url']} for n, v in servers.items()}
         else:

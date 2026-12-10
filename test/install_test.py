@@ -1556,6 +1556,34 @@ def test_an_entry_the_user_edits_after_install_becomes_theirs():
         assert claude_json(cfg).read_text() == edited
 
 
+def test_an_invalid_mcp_file_aborts_and_changes_no_target():
+    for name in ('claude', 'antigravity'):
+        for args in ((), ('--uninstall',)):
+            with tempfile.TemporaryDirectory() as d:
+                clone, home, cfg, pack = mcp_case(d)
+                assert run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack)).returncode == 0
+                f = claude_json(cfg) if name == 'claude' else home / '.gemini' / 'config' / 'mcp_config.json'
+                f.write_text('{broken')
+                before = (snapshot(Path(d)), snapshot(home))
+                r = run_cli(cfg, *args, root=clone, home=home, extra_env=pack_env(pack))
+                assert r.returncode != 0 and 'nothing was changed' in r.stderr, (name, args, r.stderr)
+                assert (snapshot(Path(d)), snapshot(home)) == before, (name, args)
+
+
+def test_a_non_object_mcp_servers_is_the_users_and_stays():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home, cfg, pack = mcp_case(d, '{"mcpServers": []}')
+        oc = home / '.config' / 'opencode' / 'opencode.json'
+        oc.write_text('{"mcp": {"servers": "off"}}')
+        r = run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack))
+        assert r.returncode == 0, r.stderr
+        assert claude_json(cfg).read_text() == '{"mcpServers": []}'
+        assert json.loads(oc.read_text())['mcp'] == {'servers': 'off'}
+        assert '{}: `mcpServers` is not an object; left as is'.format(claude_json(cfg)) in r.stderr
+        assert '{}: `mcp` is not an object with a `servers` object; left as is'.format(oc) in r.stderr
+        assert servers(home, cfg)['antigravity'] == FLINT_SERVERS['antigravity']
+
+
 # OpenCode target (ADR 0015): two `instructions` entries in the plain-JSON
 # global config, one link per flint skill in its skills dir.
 def opencode_home(d):
