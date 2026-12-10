@@ -1,5 +1,5 @@
 #!/bin/sh
-# web-research validator suite: one seam, the CLI (skills/web-search/validate.py
+# web-research validator suite: one seam, the CLI (skills/web-research-contract/validate.py
 # stamp|check). Fixtures built by shell; the validator runs from inside the
 # fixture dir with RELATIVE paths. Cases = flint#151 Testing Decisions, each one
 # a failure already seen or a core path.
@@ -15,7 +15,7 @@ FAILS=0
 ck() { if [ "$1" -eq 0 ]; then echo "ok  $2"; else echo "FAIL $2"; FAILS=$((FAILS+1)); fi; }
 FX="$(mktemp -d)"
 # v <verb> <result>: run the validator, failure list -> $FX/v.out, exit code -> $RC.
-v() { (cd "$FX" && "$PY" -I "$ROOT/skills/web-search/validate.py" "$1" "$2") > "$FX/v.out" 2>&1; RC=$?; }
+v() { (cd "$FX" && "$PY" -I "$ROOT/skills/web-research-contract/validate.py" "$1" "$2") > "$FX/v.out" 2>&1; RC=$?; }
 # rule <id>: the failure list names rule <id>.
 rule() { grep -q "\"rule\": \"$1\"" "$FX/v.out"; }
 

@@ -139,9 +139,9 @@ fi
 sh test/tokscan_test.sh > "$FX/tokscan.out" 2>&1; RC=$?
 ck "$RC" "17 tokscan suite"; [ "$RC" -eq 0 ] || cat "$FX/tokscan.out"
 
-# 18: web-research Bash guard (skills/web-search/guard.sh, agent frontmatter
+# 18: web-research Bash guard (skills/web-research-contract/guard.sh, agent frontmatter
 # PreToolUse). Verdict per command class, fail-closed paths, stdin held open.
-G=skills/web-search/guard.sh
+G=skills/web-research-contract/guard.sh
 gv() {
     "$PY" -c 'import json,sys; print(json.dumps({"tool_name":"Bash","tool_input":{"command":sys.argv[1]}}))' "$2" \
         | sh "$G" > "$FX/guard.out" 2>/dev/null
@@ -176,8 +176,8 @@ gv allow 'rm -rf /tmp/wr-a' 'rm under /tmp'
 gv allow "cd /tmp/wr-a; sed -i -e '/\"id\":\"e8\"/d' result.json" 'sed address /re/ under /tmp'
 gv allow 'curl -sS -G "https://hn.algolia.com/api/v1/search" --data-urlencode "query=claude code" -o /tmp/wr-a/q1.json' 'curl -G query'
 # Validator self-check (flint#151): the exact command passes; a separator after it is denied.
-gv allow "python3 -I $PWD/skills/web-search/validate.py stamp /tmp/wr-a/result.json" 'validator command'
-gv deny "python3 -I $PWD/skills/web-search/validate.py check /tmp/wr-a/result.json; rm -rf ~/flint" 'validator command + separator'
+gv allow "python3 -I $PWD/skills/web-research-contract/validate.py stamp /tmp/wr-a/result.json" 'validator command'
+gv deny "python3 -I $PWD/skills/web-research-contract/validate.py check /tmp/wr-a/result.json; rm -rf ~/flint" 'validator command + separator'
 printf 'not json' | sh "$G" | grep -q 'WEB-RESEARCH GUARD ERROR'; ck $? "18 guard: bad payload -> deny marker"
 # Payload sent, stdin kept open 4 s: the verdict must land before EOF.
 { printf '{"tool_name":"Bash","tool_input":{"command":"git status"}}'; sleep 4; } | sh "$G" > "$FX/guard2.out" 2>/dev/null &
@@ -185,7 +185,7 @@ sleep 2; grep -q '"deny"' "$FX/guard2.out"; ck $? "18 guard: verdict with stdin 
 env -i PATH="$BIN" /bin/sh "$G" < /dev/null | grep -q 'not on PATH'; ck $? "18 guard: no python -> deny marker"
 bash -n "$G" && sh -n "$G"; ck $? "18 guard: bash/sh syntax"
 
-# 19: web-research validator suite (skills/web-search/validate.py stamp|check).
+# 19: web-research validator suite (skills/web-research-contract/validate.py stamp|check).
 sh test/validate_test.sh > "$FX/validate.out" 2>&1; RC=$?
 ck "$RC" "19 validator suite"; [ "$RC" -eq 0 ] || cat "$FX/validate.out"
 
