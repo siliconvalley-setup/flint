@@ -147,9 +147,10 @@ def pack_needs(pack):
     return data
 
 
-def agy_allow(pack, root=ROOT):
+def agy_allow(pack, servers, root=ROOT):
     """The `permissions.allow` entries for the sandbox needs: the pack's, then
-    flint's own (the clone readable: agents run its validator and guard).
+    flint's own (the clone readable: agents run its validator and guard);
+    then one `mcp(<server>/<tool>)` per tool of servers (no wildcard).
     No pack: none, so a run without one writes what it wrote before."""
     if not pack:
         return []
@@ -157,7 +158,48 @@ def agy_allow(pack, root=ROOT):
     for needs in (pack_needs(pack), {'read': [root.as_posix()]}):
         for kind, action in SANDBOX.items():
             out += ['{}({})'.format(action, v) for v in needs.get(kind, [])]
+    out += ['mcp({}/{})'.format(name, tool) for name, s in servers.items() for tool in s['tools']]
     return list(dict.fromkeys(out))
+
+
+_SERVER = re.compile(r'[A-Za-z0-9_-]+\Z')    # Claude Code's rule for a server name; no `/` for agy
+_TOOL = re.compile(r'[A-Za-z0-9_.-]+\Z')     # no `/`, `*` or `)`: each agy rule names one tool
+
+
+def _servers_error(data):
+    """Why data is no mcp.json, or None."""
+    servers = data.get('servers') if isinstance(data, dict) else None
+    if not isinstance(servers, dict):
+        return 'not a JSON object with a `servers` object'
+    for name, s in servers.items():
+        if not _SERVER.match(name):
+            return 'server {}: not a name of letters, digits, - and _'.format(name)
+        if not isinstance(s, dict) or s.get('type') != 'http':
+            return 'server {}: type is not http'.format(name)
+        if not (isinstance(s.get('url'), str) and re.match(r'https?://[^\s]+\Z', s['url'])):
+            return 'server {}: url is not an http(s) URL'.format(name)
+        if not (isinstance(s.get('tools'), list) and
+                all(isinstance(t, str) and _TOOL.match(t) for t in s['tools'])):
+            return 'server {}: tools is not a list of tool names'.format(name)
+    return None
+
+
+def pack_servers(pack):
+    """{name: {"type": "http", "url", "tools"}} from the pack's mcp.json. No
+    pack or no file: none. A bad file: one warning, none."""
+    f = pack / 'mcp.json' if pack else None
+    if not (f and f.is_file()):
+        return {}
+    try:
+        data = json.loads(f.read_text(encoding='utf-8'))
+    except ValueError:
+        why = 'not valid JSON'
+    else:
+        why = _servers_error(data)
+    if why:
+        warn('stack pack {}: {}; no servers taken from it'.format(f, why))
+        return {}
+    return data['servers']
 
 
 # ── External skills: fetched into .cache/, linked like local ones ─────────────
@@ -321,8 +363,9 @@ def remove_links(links):
 
 
 # ── Antigravity target: agy, App and IDE read ~/.gemini/config/ (ADR 0015) ────
-# flint writes only links there: its plugin and one per skill in skills/ (CLI,
-# App and IDE; ~/.gemini/skills/ and antigravity-cli/skills/ are CLI-only).
+# flint writes links there: its plugin and one per skill in skills/ (CLI, App
+# and IDE; ~/.gemini/skills/ and antigravity-cli/skills/ are CLI-only); and the
+# stack pack MCP servers in mcp_config.json (below).
 # Product-owned, never written: config.json, hooks.json, plugins.json,
 # skills.json, import_manifest.json, antigravity-cli/settings.json (except its
 # `statusLine` key and flint's `permissions.allow` entries, below). Never run
@@ -514,6 +557,42 @@ def apply_keys(text, keys, prev):
     return text, owned
 
 
+def apply_members(text, path, members, prev, created):
+    """apply_keys on the object at path (a key list) in the JSON object text:
+    set each of members where absent, cut the ones flint set (prev) and no
+    longer ships. Each object on path is created only to write; created = how
+    many of the last ones on path flint made, and each goes when flint's
+    removal empties it. Returns (text, {name: value} flint owns, created,
+    [names of members the user holds]); a non-object on path is the user's:
+    (text, None, 0, []). Nothing to add or cut: no edit."""
+    if not (members or prev):
+        return text, {}, 0, []
+    if not path:
+        cfg = json.loads(text)
+        mine = [n for n in members if n in cfg and not (n in prev and _holds(cfg, n, prev[n]))]
+        return apply_keys(text, members, prev) + (0, mine)
+    top = _top(text)
+    m = max((n for n, t in enumerate(top) if t[0] == path[0]), default=None)    # last wins
+    if m is None:
+        if not members:
+            return text, {}, 0, []
+        inner, owned, _, _ = apply_members('{}', path[1:], members, {}, 0)
+        text = _append(text, top, _WS.match(text).end(), '{}: {}'.format(json.dumps(path[0]), inner))
+        return text, owned, len(path), []
+    value, end = top[m][2], top[m][3]
+    if text[value] != '{':
+        return text, None, 0, []
+    inner, owned, deeper, mine = apply_members(text[value:end], path[1:], members, prev, created)
+    if owned is None:
+        return text, None, 0, []
+    if created >= len(path):                     # flint made this object
+        # An earlier duplicate key would take over: then the emptied object stays.
+        if json.loads(inner) == {} and sum(t[0] == path[0] for t in top) == 1:
+            return _cut(text, top, m), owned, 0, mine
+        deeper = len(path)
+    return text[:value] + inner + text[end:], owned, deeper, mine
+
+
 def json_texts(prev, path):
     """{JSON file: text, '' when absent} for path (the detected one, or None)
     and each file the last run wrote (OpenCode, agy). Each is checked first: an
@@ -525,18 +604,28 @@ def json_texts(prev, path):
     return out
 
 
-def plan_opencode(texts, entries, prev):
-    """Hold entries[path] and OPENCODE_KEYS in each config with entries, none
-    in the others. Returns ({path: new text, or None = delete}, the state
-    record {path: {"created": bool, "instructions": [...], "created_key":
-    bool, "keys": {key: value}}}). A file flint created goes when removal
-    leaves {}."""
+def plan_opencode(texts, entries, prev, servers=None):
+    """Hold entries[path], OPENCODE_KEYS and the remote MCP servers
+    (servers {name: entry}, in `mcp.servers`) in each config with entries,
+    none in the others. Returns ({path: new text, or None = delete}, the
+    state record {path: {"created": bool, "instructions": [...],
+    "created_key": bool, "keys": {key: value}, "mcp": {name: entry},
+    "mcp_created": int}}). A file flint created goes when removal leaves {}."""
     writes, record = {}, {}
     for p, text in texts.items():
         rec = prev.get(p, {})
         created = rec.get('created', False) if text else True
         # Keys first: flint's own `instructions` key is re-appended each run, so it stays last.
         new, keys = apply_keys(text, OPENCODE_KEYS if p in entries else {}, rec.get('keys', {}))
+        new, mcp, mcp_created, mine = apply_members(
+            new or '{}\n', ['mcp', 'servers'], (servers or {}) if p in entries else {},
+            rec.get('mcp', {}), rec.get('mcp_created', 0))
+        new = text if new == '{}\n' and not text else new
+        if mcp is None:
+            warn('{}: `mcp` is not an object with a `servers` object; left as is'.format(p))
+            mcp = {}
+        for name in mine:
+            warn("{}: MCP server {} is yours; flint's not registered".format(p, name))
         new, added, owns_key = apply_list_entries(new, 'instructions', entries.get(p, []),
                                                   rec.get('instructions', []),
                                                   rec.get('created_key', False))
@@ -545,10 +634,72 @@ def plan_opencode(texts, entries, prev):
             added = []
         if new != text:
             writes[p] = None if created and json.loads(new) == {} else new
-        if added or keys:
+        if added or keys or mcp:
             record[p] = {'created': created, 'instructions': added, 'created_key': owns_key,
                          'keys': keys}
+            if mcp:
+                record[p].update(mcp=mcp, mcp_created=mcp_created)
     return writes, record
+
+
+# ── MCP servers of the stack pack: Claude Code user scope, agy (ADR 0016) ─────
+# One `mcpServers` member per server in Claude Code's global config (user
+# scope) and in agy's global mcp_config.json (CLI, App and IDE); OpenCode's
+# `mcp.servers` is planned with its other keys above. Edited as text, like
+# opencode.json; state `mcp_servers` records what flint set.
+def claude_json():
+    """Claude Code's global config: .claude.json in CLAUDE_CONFIG_DIR when set, else in HOME."""
+    d = os.environ.get('CLAUDE_CONFIG_DIR')
+    return (Path(d) if d else Path.home()) / '.claude.json'
+
+
+def agy_mcp_config():
+    return gemini_dir() / 'config' / 'mcp_config.json'
+
+
+def mcp_texts(prev, paths):
+    """{file: text, '' when absent} for paths and each file the last run
+    wrote. A file with JSON is checked first: an invalid one aborts before any
+    write. A file without (agy creates mcp_config.json empty) reads as {}."""
+    out = {}
+    for p in sorted(set(prev) | {str(f) for f in paths}):
+        text = Path(p).read_bytes().decode('utf-8') if Path(p).is_file() else ''
+        if text.strip():
+            load(Path(p))
+        out[p] = text
+    return out
+
+
+def plan_mcp(texts, wanted, prev):
+    """Hold wanted[path] ({name: entry}) in `mcpServers` of each file, none in
+    the others. A server name the user holds stays theirs: warned, not
+    written. A file that held no JSON (absent, or empty) gets that state back
+    when flint's removal leaves {}. Returns ({path: new text, None =
+    delete}, state record {path: {"servers": {name: entry}, "created": int,
+    "empty": text before or None}}, {path: [names the user holds]})."""
+    writes, record, held = {}, {}, {}
+    for p, text in texts.items():
+        rec = prev.get(p, {})
+        now = text if Path(p).is_file() else None
+        bare = 'empty' in rec or not text.strip()        # flint writes into a file with no JSON
+        empty = rec['empty'] if 'empty' in rec else now
+        new, owned, created, held[p] = apply_members(
+            text if text.strip() else '{}\n', ['mcpServers'], wanted.get(p, {}),
+            rec.get('servers', {}), rec.get('created', 0))
+        if owned is None:
+            warn('{}: `mcpServers` is not an object; left as is'.format(p))
+            new, owned = text, {}
+        for name in held[p]:
+            warn("{}: MCP server {} is yours; flint's not registered".format(p, name))
+        if bare and json.loads(new or '{}') == {}:
+            new = empty
+        if new != now:
+            writes[p] = new
+        if owned:
+            record[p] = {'servers': owned, 'created': created}
+            if bare:
+                record[p]['empty'] = empty
+    return writes, record, held
 
 
 def write_texts(writes):
@@ -1027,14 +1178,17 @@ def strip_windows(cfg):
 def uninstall(cfg, state):
     prev = state.get('list_entries', {})
     agy_prev = state.get('agy_keys', {})
+    mcp_prev = state.get('mcp_servers', {})
     # May abort: before any write.
     writes = plan_opencode(json_texts(prev, None), {}, prev)[0]
     agy_writes = plan_agy(json_texts(agy_prev, None), {}, [], agy_prev)[0]
+    mcp_writes = plan_mcp(mcp_texts(mcp_prev, []), {}, mcp_prev)[0]
     remove_settings(cfg, state)
     apply_plugin_dirs(cfg, [], state.get('plugin_dirs', []))
     save(settings_path(), remove(cfg))
     write_texts(writes)
     write_texts(agy_writes)
+    write_texts(mcp_writes)
     remove_links(state.get('links', {}))
     if state_path().exists():
         state_path().unlink()
@@ -1053,14 +1207,31 @@ def install(cfg, state):
     opencode = root if root.is_dir() else None
     oc_json = opencode / 'opencode.json' if opencode else None
     lists = state.get('list_entries', {})
+    servers = pack_servers(pack)
     # Checked and planned before any write: an invalid file aborts with nothing changed.
     oc_writes, oc_record = plan_opencode(json_texts(lists, oc_json),
                                          {str(oc_json): opencode_entries()} if oc_json else {},
-                                         lists)
+                                         lists, {n: {'type': 'remote', 'url': v['url']}
+                                                 for n, v in servers.items()})
+    mcp_prev, wanted = state.get('mcp_servers', {}), {}
+    if servers:
+        cc_json, agy_mcp = claude_json(), agy_mcp_config()
+        # shortcut: a running Claude Code may write its in-memory copy over this edit
+        # (lost update); move to `claude mcp add-json --scope user` if that bites.
+        if cc_json.is_file():         # Claude Code writes it on first start
+            wanted[str(cc_json)] = {n: {'type': 'http', 'url': v['url']} for n, v in servers.items()}
+        else:
+            warn('no {} yet: start Claude Code once, then re-run ./install.sh to register '
+                 'the stack pack MCP servers'.format(cc_json))
+        if any((gemini_dir() / d).is_dir() for d in AGY_PRODUCTS):
+            wanted[str(agy_mcp)] = {n: {'serverUrl': v['url']} for n, v in servers.items()}
+    mcp_writes, mcp_record, mcp_held = plan_mcp(mcp_texts(mcp_prev, wanted), wanted, mcp_prev)
+    agy_held = mcp_held.get(str(agy_mcp_config()), [])     # a user's server gets no allow rule
     agy_json = agy_settings()
     agy_prev = state.get('agy_keys', {})
-    agy_writes, agy_record = plan_agy(json_texts(agy_prev, agy_json if agy_json.is_file() else None),
-                                      agy_keys(), agy_allow(pack), agy_prev)
+    agy_writes, agy_record = plan_agy(
+        json_texts(agy_prev, agy_json if agy_json.is_file() else None), agy_keys(),
+        agy_allow(pack, {n: v for n, v in servers.items() if n not in agy_held}), agy_prev)
     new_state = {
         'forced': apply_forced(cfg, forced, state.get('forced', {})),
         'plugin_dirs': apply_plugin_dirs(cfg, mod_dirs() + place_plugins(plugins)[0],
@@ -1072,10 +1243,13 @@ def install(cfg, state):
         new_state['list_entries'] = oc_record
     if agy_record:
         new_state['agy_keys'] = agy_record
+    if mcp_record:
+        new_state['mcp_servers'] = mcp_record
     save(settings_path(), remove(cfg))
     save(state_path(), new_state)
     write_texts(oc_writes)   # after the state that names its entries
     write_texts(agy_writes)
+    write_texts(mcp_writes)
 
     fetch_external(external_specs() + list(dict.fromkeys(
         ('git', ref, clone) for ref, clone, _, _ in plugins)))

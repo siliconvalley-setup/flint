@@ -20,8 +20,8 @@ Glossary only. No implementation details.
   (silicon-valley: Nix toolchain, Local web stack, Memory server). Not config:
   stack facts live with the stack (ADR [0016](docs/adr/0016-stack-packs.md)).
 - **stack pack** — the agent-facing part of a stack, shipped by its consumer:
-  skills about the stack and its sandbox needs. The installer distributes it
-  to every target.
+  skills about the stack, its sandbox needs and its MCP servers. The
+  installer distributes it to every target.
 - **sandbox need** — a path or host that agent commands must reach inside a
   product's terminal sandbox, declared by a stack pack or by flint.
 - **statusline** — `statusline/statusline-usage.sh`: one script, one palette,
