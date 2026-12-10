@@ -14,7 +14,8 @@ sys.path.insert(0, str(ROOT))
 import install  # noqa: E402
 
 
-OPENCODE_VARS = ('OPENCODE_CONFIG_DIR', 'XDG_CONFIG_HOME')
+# This machine's would aim a run at its OpenCode root or its stack pack.
+MACHINE_VARS = ('OPENCODE_CONFIG_DIR', 'XDG_CONFIG_HOME', 'FLINT_STACK_PACK')
 
 
 def run_cli(config_dir, *args, root=ROOT, home=None, claude_bin=None, path=None,
@@ -26,7 +27,7 @@ def run_cli(config_dir, *args, root=ROOT, home=None, claude_bin=None, path=None,
     env = dict(os.environ, CLAUDE_CONFIG_DIR=str(config_dir), HOME=home,
                FLINT_OFFLINE='1',
                FLINT_CLAUDE_BIN=claude_bin or str(Path(config_dir) / 'no-claude'))
-    for var in OPENCODE_VARS:          # this machine's would point the run at its OpenCode
+    for var in MACHINE_VARS:
         env.pop(var, None)
     env.update(extra_env or {})
     if path is not None:
@@ -1166,6 +1167,198 @@ def test_windows_leaves_agy_settings_alone():
         assert f.read_text() == '{"model": "x"}' and sorted(snapshot(home)) == [str(f.relative_to(home))]
 
 
+# Stack pack (ADR 0016): FLINT_STACK_PACK names a dir; its skills reach every
+# target, its sandbox needs (and flint's) reach agy `permissions.allow`.
+def make_pack(d, skills=('pack-skill',), sandbox=None):
+    """A stack pack dir with one skill dir per name and sandbox.json = sandbox
+    (a dict is dumped, a str written as is, None: no file)."""
+    pack = Path(d) / 'pack'
+    for name in skills:
+        (pack / 'skills' / name).mkdir(parents=True)
+        (pack / 'skills' / name / 'SKILL.md').write_text('---\nname: {}\n---\n'.format(name))
+    pack.mkdir(exist_ok=True)
+    if sandbox is not None:
+        (pack / 'sandbox.json').write_text(sandbox if isinstance(sandbox, str) else json.dumps(sandbox))
+    return pack
+
+
+def pack_env(pack):
+    return {'FLINT_STACK_PACK': str(pack)}
+
+
+def pack_warnings(r):
+    """The run's warnings about the stack pack, prefix cut."""
+    return [line.split('WARN: ', 1)[1] for line in r.stderr.splitlines()
+            if 'WARN: ' in line and ('stack pack' in line or 'FLINT_STACK_PACK' in line)]
+
+
+def test_a_pack_skill_is_linked_into_every_target_and_leaves_with_the_pack():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home = make_clone(d).resolve(), agy_home(d)
+        (home / '.config' / 'opencode').mkdir(parents=True)
+        pack, cfg = make_pack(d), Path(d) / 'cfg'
+        src = pack / 'skills' / 'pack-skill'
+        links = [cfg / 'skills' / 'pack-skill', home / '.gemini' / 'config' / 'skills' / 'pack-skill',
+                 home / '.config' / 'opencode' / 'skills' / 'pack-skill']
+        r = run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack))
+        assert r.returncode == 0 and 'stack pack' not in r.stderr, r.stderr
+        state = json.loads((cfg / '.flint-state.json').read_text())
+        for link in links:
+            assert os.readlink(str(link)) == str(src), link
+            assert state['links'][str(link)] == str(src), link
+        shutil.rmtree(str(src))                                  # the pack drops it
+        assert run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack)).returncode == 0
+        for link in links:
+            assert not link.is_symlink(), link
+        shutil.rmtree(str(pack))
+        pack = make_pack(d)
+        assert run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack)).returncode == 0
+        assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
+        for link in links:
+            assert not link.is_symlink(), link
+
+
+def test_a_pack_skill_with_a_flint_skills_name_is_not_linked_and_warned():
+    for name in ('tdd', 'ext-skill'):                           # local, external
+        with tempfile.TemporaryDirectory() as d:
+            clone, cfg = make_clone(d).resolve(), Path(d) / 'cfg'
+            add_external_skill(clone)
+            pack = make_pack(d, skills=(name,))
+            r = run_cli(cfg, root=clone, extra_env=pack_env(pack))
+            assert r.returncode == 0, r.stderr
+            assert os.readlink(str(cfg / 'skills' / name)) == str(flint_skills(clone)[name]), name
+            assert pack_warnings(r) == ["stack pack skill {} shadowed by flint's".format(name)], r.stderr
+
+
+NIX_PACK = {'read': ['/nix/store'], 'net': ['127.0.0.1']}
+USER_ALLOW = ('{\n  "model": "x",\n  "permissions": {\n    "allow": [\n      "command(git status)"\n    ]\n  }\n}\n',
+              '{"permissions":{"allow":["command(git status)"],"deny":["command(sudo)"]},"model":"x"}',
+              '{\r\n\t"permissions": {"allow": ["command(git status)"]}\r\n}\r\n')
+
+
+def allow(f):
+    return json.loads(f.read_text())['permissions']['allow']
+
+
+def test_pack_and_flint_needs_follow_the_users_allow_entries_and_uninstall_restores_the_file():
+    for text in USER_ALLOW:
+        with tempfile.TemporaryDirectory() as d:
+            clone, home, f, cfg = agy_case(d, text)
+            pack = make_pack(d, sandbox=NIX_PACK)
+            assert run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack)).returncode == 0
+            assert allow(f) == ['command(git status)', 'read_file(/nix/store)', 'read_url(127.0.0.1)',
+                                'read_file({})'.format(clone)], f.read_text()
+            assert os.readlink(str(home / '.gemini' / 'config' / 'skills' / 'pack-skill')) == \
+                str(pack / 'skills' / 'pack-skill')
+            once = (f.read_bytes(), f.stat().st_mtime_ns)
+            assert run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack)).returncode == 0
+            assert (f.read_bytes(), f.stat().st_mtime_ns) == once      # second run writes no byte
+            assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
+            assert f.read_bytes() == text.encode(), text
+            assert not (home / '.gemini' / 'config' / 'skills' / 'pack-skill').is_symlink()
+
+
+def test_flint_creates_permissions_only_to_write_and_takes_it_away_again():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home, f, cfg = agy_case(d, '{"model": "x"}')
+        pack = make_pack(d, sandbox={'write': ['/Users/agent/out']})
+        assert run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack)).returncode == 0
+        assert allow(f) == ['write_file(/Users/agent/out)', 'read_file({})'.format(clone)]
+        state = json.loads((cfg / '.flint-state.json').read_text())
+        assert state['agy_keys'][str(f)]['allow'] == allow(f)
+        assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
+        assert f.read_text() == '{"model": "x"}'
+
+
+def test_a_need_the_pack_drops_leaves_and_the_users_same_entry_stays():
+    with tempfile.TemporaryDirectory() as d:
+        text = '{"permissions": {"allow": ["read_file(/nix/store)"]}}'
+        clone, home, f, cfg = agy_case(d, text)
+        pack = make_pack(d, sandbox={'read': ['/nix/store', '/opt/tools']})
+        assert run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack)).returncode == 0
+        mine = 'read_file({})'.format(clone)
+        assert allow(f) == ['read_file(/nix/store)', 'read_file(/opt/tools)', mine]
+        state = json.loads((cfg / '.flint-state.json').read_text())
+        assert state['agy_keys'][str(f)]['allow'] == ['read_file(/opt/tools)', mine]   # the user's not claimed
+        (pack / 'sandbox.json').write_text('{}')
+        assert run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack)).returncode == 0
+        assert allow(f) == ['read_file(/nix/store)', mine]
+        assert run_cli(cfg, root=clone, home=home).returncode == 0             # no pack: no needs
+        assert allow(f) == ['read_file(/nix/store)']
+        assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
+        assert allow(f) == ['read_file(/nix/store)']
+
+
+def test_a_bad_sandbox_json_is_warned_and_gives_no_pack_needs():
+    for bad, why in (('{"read": [', 'not valid JSON'), ('["/nix/store"]', 'not a JSON object'),
+                     ('{"read": ["nix/store"]}', 'read: nix/store is not an absolute path'),
+                     ('{"write": "/tmp"}', 'write: not a list'),
+                     ('{"net": ["a b"]}', 'net: a b is not a host')):
+        with tempfile.TemporaryDirectory() as d:
+            clone, home, f, cfg = agy_case(d, '{}')
+            pack = make_pack(d, sandbox=bad)
+            r = run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack))
+            assert r.returncode == 0, r.stderr
+            assert pack_warnings(r) == ['stack pack {}: {}; no needs taken from it'.format(
+                pack / 'sandbox.json', why)], (bad, r.stderr)
+            assert allow(f) == ['read_file({})'.format(clone)], bad
+            assert (home / '.gemini' / 'config' / 'skills' / 'pack-skill').is_symlink(), bad
+
+
+def test_a_pack_without_sandbox_json_needs_only_flints_entry():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home, f, cfg = agy_case(d, '{}')
+        r = run_cli(cfg, root=clone, home=home, extra_env=pack_env(make_pack(d)))
+        assert r.returncode == 0 and pack_warnings(r) == [], r.stderr
+        assert allow(f) == ['read_file({})'.format(clone)]
+
+
+def test_no_agy_settings_file_no_allow_entries_are_created():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home, f, cfg = agy_case(d, None)
+        pack = make_pack(d, sandbox=NIX_PACK)
+        assert run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack)).returncode == 0
+        assert not f.exists()
+        assert 'agy_keys' not in json.loads((cfg / '.flint-state.json').read_text())
+
+
+def test_without_a_pack_the_allow_list_is_untouched():
+    for value in (None, ''):
+        with tempfile.TemporaryDirectory() as d:
+            clone, home, f, cfg = agy_case(d, USER_ALLOW[1])
+            r = run_cli(cfg, root=clone, home=home,
+                        extra_env=None if value is None else {'FLINT_STACK_PACK': value})
+            assert r.returncode == 0 and pack_warnings(r) == [], r.stderr
+            assert json.loads(f.read_text())['permissions'] == json.loads(USER_ALLOW[1])['permissions']
+            assert sorted(json.loads((cfg / '.flint-state.json').read_text())['agy_keys'][str(f)]) == ['keys']
+
+
+def test_a_non_object_permissions_or_non_list_allow_is_the_users_and_stays():
+    for text in ('{"permissions": "ask"}', '{"permissions": {"allow": "*"}}'):
+        with tempfile.TemporaryDirectory() as d:
+            clone, home, f, cfg = agy_case(d, text)
+            pack = make_pack(d, sandbox=NIX_PACK)
+            r = run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack))
+            assert r.returncode == 0, r.stderr
+            assert json.loads(f.read_text())['permissions'] == json.loads(text)['permissions']
+            warning = '{}: `permissions` is not an object with an `allow` list; left as is'.format(f)
+            assert warning in r.stderr, r.stderr
+            for args in ((), ('--uninstall',)):                    # no pack: not read, no warning
+                r = run_cli(cfg, *args, root=clone, home=home)
+                assert r.returncode == 0 and '`permissions`' not in r.stderr, (args, r.stderr)
+                assert json.loads(f.read_text())['permissions'] == json.loads(text)['permissions']
+
+
+def test_a_pack_path_that_is_no_dir_is_warned_and_ignored():
+    for value in ('relative/pack', '/no/such/pack'):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = Path(d) / 'cfg'
+            r = run_cli(cfg, extra_env={'FLINT_STACK_PACK': value})
+            assert r.returncode == 0, r.stderr
+            assert pack_warnings(r) == ['FLINT_STACK_PACK={} is not an absolute dir path; '
+                                        'no stack pack'.format(value)], r.stderr
+
+
 # OpenCode target (ADR 0015): two `instructions` entries in the plain-JSON
 # global config, one link per flint skill in its skills dir.
 def opencode_home(d):
@@ -1517,7 +1710,7 @@ def run_windows(config_dir, *args, home=None):
     home = str(home or Path(config_dir) / 'home')
     env = dict(os.environ, CLAUDE_CONFIG_DIR=str(config_dir), HOME=home,
                FLINT_OFFLINE='1', FLINT_CLAUDE_BIN=str(Path(config_dir) / 'no-claude'))
-    for var in OPENCODE_VARS:
+    for var in MACHINE_VARS:
         env.pop(var, None)
     return subprocess.run([sys.executable, '-c', code, str(ROOT), *args],
                           env=env, capture_output=True, text=True)
@@ -1562,7 +1755,7 @@ def test_default_home_branch_without_claude_config_dir():
     # ~/.claude. HOME points at the tmp.
     with tempfile.TemporaryDirectory() as d:
         env = {k: v for k, v in os.environ.items()
-               if k not in ('CLAUDE_CONFIG_DIR',) + OPENCODE_VARS}
+               if k not in ('CLAUDE_CONFIG_DIR',) + MACHINE_VARS}
         env['HOME'] = d
         env['FLINT_OFFLINE'] = '1'
         env['FLINT_CLAUDE_BIN'] = str(Path(d) / 'no-claude')

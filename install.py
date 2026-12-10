@@ -65,26 +65,99 @@ def warn(msg):
 
 
 # ── Links: ~/.claude/<kind>/<name> -> this clone ──────────────────────────────
-def link_sources(root=ROOT):
+def link_sources(root=ROOT, pack=None):
     """(kind, name, source) for every file-shaped item flint ships: each skill
-    dir (has SKILL.md), each agent/rule/output-style .md."""
+    dir (has SKILL.md), each agent/rule/output-style .md; then each skill of
+    the stack pack whose name flint does not use."""
     out = []
     skills = root / 'skills'
     if skills.is_dir():
         out += [('skills', d.name, d) for d in sorted(skills.iterdir())
                 if (d / 'SKILL.md').is_file()]
     local = {name for _, name, _ in out}
-    for d in external_skills(root / '.cache'):
-        if d.name in local:
-            warn('external skill {} shadowed by the local one'.format(d.name))
-        else:
-            out.append(('skills', d.name, d))
-            local.add(d.name)
+    for dirs, shadowed in ((external_skills(root / '.cache'), 'external skill {} shadowed by the local one'),
+                           (pack_skills(pack), "stack pack skill {} shadowed by flint's")):
+        for d in dirs:
+            if d.name in local:
+                warn(shadowed.format(d.name))
+            else:
+                out.append(('skills', d.name, d))
+                local.add(d.name)
     for kind in ('agents', 'rules', 'output-styles'):
         src = root / kind
         if src.is_dir():
             out += [(kind, f.name, f) for f in sorted(src.glob('*.md'))]
     return out
+
+
+# ── Stack pack: a consumer's stack facts, named by FLINT_STACK_PACK (ADR 0016) ─
+def stack_pack():
+    """The pack dir, or None: unset or empty = no pack; anything but an
+    absolute dir path warns and is no pack."""
+    value = os.environ.get('FLINT_STACK_PACK')
+    if not value:
+        return None
+    if not (os.path.isabs(value) and os.path.isdir(value)):
+        warn('FLINT_STACK_PACK={} is not an absolute dir path; no stack pack'.format(value))
+        return None
+    return Path(value)
+
+
+def pack_skills(pack):
+    """Skill dirs in the pack: skills/<name>/ with a SKILL.md."""
+    return [f.parent for f in sorted(pack.glob('skills/*/SKILL.md'))] if pack else []
+
+
+# Sandbox need kind -> agy permission action (antigravity.google docs/permissions).
+SANDBOX = {'read': 'read_file', 'write': 'write_file', 'net': 'read_url'}
+_HOST = re.compile(r'[^\s()*/]+\Z')     # one host: no wildcard, no URL path
+
+
+def _needs_error(data):
+    """Why data is no sandbox.json, or None."""
+    if not isinstance(data, dict):
+        return 'not a JSON object'
+    for kind in SANDBOX:
+        values = data.get(kind, [])
+        if not isinstance(values, list):
+            return '{}: not a list'.format(kind)
+        for v in values:
+            if kind == 'net' and not (isinstance(v, str) and _HOST.match(v)):
+                return '{}: {} is not a host'.format(kind, v)
+            if kind != 'net' and not (isinstance(v, str) and os.path.isabs(v)):
+                return '{}: {} is not an absolute path'.format(kind, v)
+    return None
+
+
+def pack_needs(pack):
+    """{kind: [path or host]} from the pack's sandbox.json. No file: none. A
+    bad file: one warning, none."""
+    f = pack / 'sandbox.json'
+    if not f.is_file():
+        return {}
+    try:
+        data = json.loads(f.read_text(encoding='utf-8'))
+    except ValueError:
+        why = 'not valid JSON'
+    else:
+        why = _needs_error(data)
+    if why:
+        warn('stack pack {}: {}; no needs taken from it'.format(f, why))
+        return {}
+    return data
+
+
+def agy_allow(pack, root=ROOT):
+    """The `permissions.allow` entries for the sandbox needs: the pack's, then
+    flint's own (the clone readable: agents run its validator and guard).
+    No pack: none, so a run without one writes what it wrote before."""
+    if not pack:
+        return []
+    out = []
+    for needs in (pack_needs(pack), {'read': [root.as_posix()]}):
+        for kind, action in SANDBOX.items():
+            out += ['{}({})'.format(action, v) for v in needs.get(kind, [])]
+    return list(dict.fromkeys(out))
 
 
 # ── External skills: fetched into .cache/, linked like local ones ─────────────
@@ -252,7 +325,7 @@ def remove_links(links):
 # App and IDE; ~/.gemini/skills/ and antigravity-cli/skills/ are CLI-only).
 # Product-owned, never written: config.json, hooks.json, plugins.json,
 # skills.json, import_manifest.json, antigravity-cli/settings.json (except its
-# `statusLine` key, below). Never run
+# `statusLine` key and flint's `permissions.allow` entries, below). Never run
 # `agy plugin <sub> --help`: agy runs <sub> with `--help` as its argument.
 AGY_CLI = 'antigravity-cli'
 AGY_PRODUCTS = (AGY_CLI, 'antigravity', 'antigravity-ide')   # CLI, App, IDE
@@ -488,11 +561,13 @@ def write_texts(writes):
             write_atomic(Path(p).resolve(), text)
 
 
-# ── agy statusline: one key in the CLI's settings.json (ADR 0015 Decision 6) ──
-# flint sets `statusLine` where absent, in the file `agy` creates on first run
-# and rewrites at runtime; nothing else in it, and never the file itself.
-# Same ownership rule as OPENCODE_KEYS: record in state `agy_keys`, own the value
-# only while the file holds it. Replaces the built-in line; agy reads it on restart.
+# ── agy settings.json: statusline key, sandbox allow entries (ADR 0015, 0016) ──
+# In the file `agy` creates on first run and rewrites at runtime, flint sets
+# `statusLine` where absent and appends one `permissions.allow` entry per
+# sandbox need; nothing else in it, and never the file itself. Same ownership
+# rules as OPENCODE_KEYS and `instructions`: record in state `agy_keys`, own a
+# value only while the file holds it. The statusline replaces the built-in
+# line; agy reads both on restart.
 def agy_settings():
     return gemini_dir() / AGY_CLI / 'settings.json'
 
@@ -504,17 +579,57 @@ def agy_keys(root=ROOT):
                            'command': '"{}"'.format(re.sub(r'([\\"$`])', r'\\\1', script))}}
 
 
-def plan_agy(texts, keys, prev):
-    """Set keys in each file of texts that exists ('' = absent: none), hold
-    what prev says flint set. Returns ({path: new text}, state record
-    {path: {"keys": {key: value}}})."""
+def apply_allow(text, entries, prev, owns_key, owns_parent):
+    """apply_list_entries on `permissions.allow` of the JSON object text ('' =
+    no file: nothing). `permissions` is created only to write and goes when
+    flint created it (owns_parent) and flint's removal empties it. Returns
+    (text, entries added, owns `allow`, owns `permissions`); a non-object
+    `permissions` or a non-list `allow` is the user's: (text, None, ...).
+    Nothing to add or cut: no edit, no warning (a run without a pack)."""
+    if not (text and (entries or prev)):
+        return text, [], False, False
+    top = _top(text)
+    m = max((n for n, t in enumerate(top) if t[0] == 'permissions'), default=None)  # last wins
+    if m is None:
+        if not entries:
+            return text, [], False, False
+        inner, added, _ = apply_list_entries('{}', 'allow', entries, [], False)
+        text = _append(text, top, _WS.match(text).end(), '"permissions": ' + inner)
+        return text, added, True, True
+    value, end = top[m][2], top[m][3]
+    if text[value] != '{':
+        return text, None, False, False
+    inner, added, owns_key = apply_list_entries(text[value:end], 'allow', entries, prev, owns_key)
+    if added is None:
+        return text, None, False, False
+    # An earlier duplicate key would take over: then the emptied object stays.
+    if owns_parent and json.loads(inner) == {} and sum(t[0] == 'permissions' for t in top) == 1:
+        return _cut(text, top, m), added, False, False
+    return text[:value] + inner + text[end:], added, owns_key, owns_parent
+
+
+def plan_agy(texts, keys, allow, prev):
+    """Set keys and the allow entries in each file of texts that exists ('' =
+    absent: none), hold what prev says flint set. Returns ({path: new text},
+    state record {path: {"keys": {key: value}, "allow": [...],
+    "created_key": bool, "created_parent": bool}})."""
     writes, record = {}, {}
     for p, text in texts.items():
-        new, owned = apply_keys(text, keys if text else {}, prev.get(p, {}).get('keys', {}))
+        rec = prev.get(p, {})
+        new, owned = apply_keys(text, keys if text else {}, rec.get('keys', {}))
+        new, added, owns_key, owns_parent = apply_allow(
+            new, allow, rec.get('allow', []), rec.get('created_key', False),
+            rec.get('created_parent', False))
+        if added is None:
+            warn('{}: `permissions` is not an object with an `allow` list; left as is'.format(p))
+            added = []
         if new != text:
             writes[p] = new
-        if owned:
-            record[p] = {'keys': owned}
+        now = {'keys': owned} if owned else {}
+        if added:
+            now.update(allow=added, created_key=owns_key, created_parent=owns_parent)
+        if now:
+            record[p] = now
     return writes, record
 
 
@@ -914,7 +1029,7 @@ def uninstall(cfg, state):
     agy_prev = state.get('agy_keys', {})
     # May abort: before any write.
     writes = plan_opencode(json_texts(prev, None), {}, prev)[0]
-    agy_writes = plan_agy(json_texts(agy_prev, None), {}, agy_prev)[0]
+    agy_writes = plan_agy(json_texts(agy_prev, None), {}, [], agy_prev)[0]
     remove_settings(cfg, state)
     apply_plugin_dirs(cfg, [], state.get('plugin_dirs', []))
     save(settings_path(), remove(cfg))
@@ -933,6 +1048,7 @@ def install(cfg, state):
     forced['env'] = dict(forced.get('env', {}), **read_env(ROOT / 'env.sh'))
     defaults = read_json(ROOT / 'settings.defaults.json')
     plugins = plugin_specs()
+    pack = stack_pack()
     root = opencode_root()
     opencode = root if root.is_dir() else None
     oc_json = opencode / 'opencode.json' if opencode else None
@@ -944,7 +1060,7 @@ def install(cfg, state):
     agy_json = agy_settings()
     agy_prev = state.get('agy_keys', {})
     agy_writes, agy_record = plan_agy(json_texts(agy_prev, agy_json if agy_json.is_file() else None),
-                                      agy_keys(), agy_prev)
+                                      agy_keys(), agy_allow(pack), agy_prev)
     new_state = {
         'forced': apply_forced(cfg, forced, state.get('forced', {})),
         'plugin_dirs': apply_plugin_dirs(cfg, mod_dirs() + place_plugins(plugins)[0],
@@ -972,7 +1088,7 @@ def install(cfg, state):
         warn('{} needs python3 >= 3.10 on PATH; below that it does nothing'
              .format(TOKENECONOMIZER))
     old_links = state.get('links', {})
-    sources = link_sources()
+    sources = link_sources(pack=pack)
     new_state['links'], held = apply_links(
         [(config_dir() / kind / name, src) for kind, name, src in sources]
         + plugin_links + agy_pairs(sources) + opencode_pairs(opencode, sources), old_links)
