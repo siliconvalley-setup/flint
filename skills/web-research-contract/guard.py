@@ -1,5 +1,6 @@
 """PreToolUse Bash guard for agent web-research: deny-list on the command text,
-plus one exact allow (the validator command, checked first).
+plus two exact allows, checked first: the validator command, and `cp` of files
+saved by MCP `read` into the run dir.
 
 Called by guard.sh. Reads the hook payload from stdin, prints a deny verdict
 as PreToolUse JSON, or prints nothing (no decision). Exit 3 = payload not
@@ -9,7 +10,8 @@ Courtesy gate, not a security boundary (ADR 0005 amendment 2026-11-28): text
 patterns, no shell parser. The agent reads untrusted web text with Bash and no
 permission prompt (auto or bypassPermissions); a page that says "run X" must
 not reach secrets, git, installs, system tools, paid APIs, the operator's CDP
-port, or paths outside /tmp.
+port, or paths outside /tmp. Search and reads go through the search-bridge
+MCP tools (flint#277): no firecrawl CLI, no bridge HTTP API on port 3002.
 """
 import json
 import os
@@ -44,8 +46,9 @@ CMD = r"(?:^|[;&|(){}\n`]|\$\(|\b(?:do|then|else|xargs|time|nohup)\s)\s*(?:\w+=\
 # Path outside /tmp: absolute or home-relative, optional leading quote.
 OUT = r"[\"']?(?!/tmp/|/private/tmp/|/dev/null)(?:/|~|\$HOME|\$\{HOME\})"
 TAIL = (
-    " Stay inside the web-research tools: firecrawl, agent-browser, ctx7, "
-    "curl GET, jq, rg, sed -n, pdftotext; write and cd under /tmp only."
+    " Stay inside the web-research tools: MCP search, read, map; cp of a saved "
+    "file into the run dir; agent-browser, ctx7, curl GET, jq, rg, sed -n, "
+    "pdftotext; write and cd under /tmp only."
 )
 
 # Allow rule, checked first (flint#151): the whole command is one validator
@@ -66,6 +69,19 @@ def validator_run(cmd):
     path = re.sub(r"^(?:\$HOME|\$\{HOME\})", "~", m.group(1))
     mine = os.path.join(os.path.dirname(os.path.abspath(__file__)), "validate.py")
     return os.path.realpath(os.path.expanduser(path)) == os.path.realpath(mine)
+
+
+# Allow rule (flint#277): the whole command is one or more `cp <saved file>
+# /tmp/wr-<run>/<name>`, joined by `&&`, `;` or newlines. Saved file = what
+# MCP `read` with `save: true` prints: the bridge's root `search-bridge/` in
+# agent's per-user temp dir (`/var/folders/<x>/<y>/T/`), 128 random bits in hex.
+SAVED_COPY = (r"cp /var/folders/[\w+]+/[\w+]+/T/search-bridge/[0-9a-f]{32}\.md "
+              r"/tmp/wr-[\w-]+/[\w.-]+")
+SAVED_COPIES = re.compile(SAVED_COPY + r"(?:\s*(?:&&|;|\n)\s*" + SAVED_COPY + r")*", re.ASCII)
+
+
+def saved_copy(cmd):
+    return bool(SAVED_COPIES.fullmatch(cmd.strip())) and ".." not in cmd
 
 
 RULES = [
@@ -94,12 +110,15 @@ RULES = [
      "paid or account API CLI."),
     (r"9222",
      "operator Chromium CDP: only for a task the human asks in their session."),
+    (CMD + r"firecrawl\b|(?:127\.0\.0\.1|localhost|\[::1\]|0\.0\.0\.0):3002\b",
+     "firecrawl CLI or Search bridge HTTP API: search and read through the "
+     "MCP tools search, read, map (server search-bridge)."),
     (CMD + r"curl\b(?![^;&|\n]*\s(?:-[a-zA-Z]*G|--get)\b)[^;&|\n]*\s(?:-d|--data\S*|-F|--form\S*|-T|--upload-file|"
      r"-X\s*(?:POST|PUT|PATCH|DELETE))(?:\s|=|$)",
      "curl upload: read with GET only (-G keeps --data in the URL)."),
     (r"(?:(?<![=-])>>?|\btee\s+(?:-a\s+)?)\s*" + OUT,
      "write outside /tmp."),
-    (CMD + r"(?:firecrawl|curl|wget|agent-browser)\b[^;&|\n]*\s(?:-o|--output(?:=|\s))\s*" + OUT,
+    (CMD + r"(?:curl|wget|agent-browser)\b[^;&|\n]*\s(?:-o|--output(?:=|\s))\s*" + OUT,
      "output file outside /tmp."),
     (CMD + r"(?:rm|rmdir|mv|cp|ln|mkdir|touch|truncate|dd|install)\b[^;&|\n]*\s" + OUT,
      "file change outside /tmp."),
@@ -119,7 +138,7 @@ def main():
     cmd = tool.get("command") if isinstance(tool, dict) else None
     if not isinstance(cmd, str):
         return 3
-    if validator_run(cmd):
+    if validator_run(cmd) or saved_copy(cmd):
         return 0
     cmd = HEREDOC.sub(lambda m: m.group(0).split("\n", 1)[0], cmd)
     for pattern, why in RULES:
