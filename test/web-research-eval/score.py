@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-VALIDATOR = os.path.join(ROOT, "skills", "web-search", "validate.py")
+VALIDATOR = os.path.join(ROOT, "skills", "web-research-contract", "validate.py")
 AGENT = os.path.join(ROOT, "agents", "web-research.md")
 
 

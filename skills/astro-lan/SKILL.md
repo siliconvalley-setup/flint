@@ -14,7 +14,7 @@ Hand back `http://<lan-ip>:<port>/` for a phone or tablet. Argument picks the **
 | `dev` | `astro dev`, HMR | 4321 | live authoring: an edit shows on reload |
 | `build` | `wrangler dev` over `dist/` | 8787 | final review: what production serves |
 
-Run every command from the **repo root**: pidfiles, logs and locks live in the cwd. Repo docs on dev servers (README → its browser-testing or runbook doc) outrank this skill. `wrangler-dev` = `~/.claude/skills/toolchain-installed/scripts/wrangler-dev` (not on PATH; [cloudflare.md](../toolchain-installed/cloudflare.md), "Local dev"). `astro` is not on PATH: `pnpm exec astro`.
+Run every command from the **repo root**: pidfiles, logs and locks live in the cwd. Repo docs on dev servers (README → its browser-testing or runbook doc) outrank this skill. `wrangler-dev` is not on PATH: skill **toolchain-installed**, cloudflare.md, "Local dev". `astro` is not on PATH: `pnpm exec astro`.
 
 ## Steps
 
