@@ -1,14 +1,14 @@
 ---
 type: Architecture Decision Record
 title: ADR 0016 — Stack packs
-description: flint owns the product channels and the product-neutral agent config; a consumer owns its stack facts and ships them as a stack pack (skills, sandbox needs) that the installer distributes to every target. rules/available_tools.md stays in flint. Amends ADR 0015 Decision 6.
+description: flint owns the product channels and the product-neutral agent config; a consumer owns its stack facts and ships them as a stack pack (skills, sandbox needs, MCP servers) that the installer distributes to every target. rules/available_tools.md stays in flint. Amends ADR 0015 Decision 6.
 tags: [adr, installer]
 status: stable
 ---
 
 # ADR 0016 — Stack packs
 
-Date: 2026-12-10 · Status: accepted · Issue: #267 (owner decision 2026-12-10) · Amends: Decision 6 of ADR [0015](./0015-multi-product-targets.md)
+Date: 2026-12-10 · Status: accepted · Issue: #267 (owner decision 2026-12-10) · Amends: Decision 6 of ADR [0015](./0015-multi-product-targets.md) · Amended: 2026-12-10, Decisions 2 and 4: MCP servers (#276, silicon-valley#335)
 
 ## Context
 
@@ -31,10 +31,15 @@ The consumer silicon-valley installs the toolchain with Nix, so every tool resol
 ## Decision
 
 1. **Boundary.** flint owns the product channels: how each target receives rules, skills, agents and sandbox grants. It also owns the product-neutral agent config: style, working rules, process skills, agents, the `web-research/v1` contract with its validator and guard, `env.sh`. A consumer owns its stack facts: what is installed, where, which services and ports, and what an agent needs to reach them.
-2. **Stack pack.** A consumer ships its stack facts as a stack pack: one directory with `skills/<name>/SKILL.md` and `sandbox.json`. `sandbox.json` lists the **sandbox needs**: `read` and `write` (absolute paths), `net` (hosts). The pack is built with the stack, so it describes the applied stack, not a repo HEAD. silicon-valley builds it as a Nix package at a stable profile path, never a store path: a store path changes with each generation.
+2. **Stack pack.** A consumer ships its stack facts as a stack pack: one directory with `skills/<name>/SKILL.md`, `sandbox.json` and `mcp.json`. `sandbox.json` lists the **sandbox needs**: `read` and `write` (absolute paths), `net` (hosts). `mcp.json` lists the stack's MCP servers (#276): `{"servers": {"<name>": {"type": "http", "url": "<full URL>", "tools": ["<tool>", ...]}}}`. The pack is built with the stack, so it describes the applied stack, not a repo HEAD. silicon-valley builds it as a Nix package at a stable profile path, never a store path: a store path changes with each generation.
 3. **Hand-off.** The consumer names the pack in `FLINT_STACK_PACK`, set in the agent `~/.bashrc` like `FIRECRAWL_API_URL`. Unset means no pack. flint knows nothing else about the consumer.
 4. **Distribution.** The installer treats the pack like its own config:
    - Each pack skill gets one link per target, like a flint skill. A flint skill of the same name wins, and the installer warns, as for external skills. A consumer can ship a skill before flint drops its copy, with no gap.
+   - MCP servers (#276) map to each target's MCP channel, under the pack's server name, so tool names match in every product (`mcp__search-bridge__search` in Claude Code):
+     - `claude`: user scope, a member of `mcpServers` in `.claude.json` (`$CLAUDE_CONFIG_DIR`, else `~`), `{"type": "http", "url"}`; only when the file exists, since Claude Code writes it on first start.
+     - `antigravity`: a member of `mcpServers` in the global `~/.gemini/config/mcp_config.json` (read by `agy`, App and IDE), `{"serverUrl"}`. Plus one `permissions.allow` entry `mcp(<server>/<tool>)` per tool in the `agy` `settings.json`, no wildcard: an unlisted MCP tool asks (antigravity.google `docs/mcp`).
+     - `opencode`: a member of `mcp.servers` in `opencode.json`, `{"type": "remote", "url"}` (the shape `opencode mcp add` 2.4.5 writes).
+     - Same ownership as sandbox needs: entries recorded in the state file, cut when the pack drops them and on `--uninstall`. A server the user already holds under that name stays theirs, gets no allow rule, and the run warns. Not a flint plugin's `mcp_config.json`: `agy` renames a plugin server to `flint_<server>`.
    - Sandbox needs map to each target's sandbox channel. `antigravity`: one `permissions.allow` entry per need in `~/.gemini/antigravity-cli/settings.json` (`read_file(<path>)`, `write_file(<path>)`, `read_url(<host>)`), only when the file exists. Entries are recorded in the state file and removed on `--uninstall`, or when the pack drops them; a user entry is never touched. `claude` and `opencode`: no OS sandbox in use (ADR [0013](./0013-auto-permission-mode.md)), so no mapping.
 5. **Placement, owner decision 2026-12-10.**
    - `rules/available_tools.md` stays in flint, whole.
@@ -59,4 +64,5 @@ The consumer silicon-valley installs the toolchain with Nix, so every tool resol
 - The Antigravity App and IDE keep permissions outside `settings.json` (undocumented). The mapping covers the `agy` CLI only, until that store is known.
 - A `net` need cannot reach a local service: the `agy` sandbox proxy refuses a direct IP (`400 Direct IP access is not allowed`) and an unlisted port (`403`), by design (silicon-valley#330). Agent `web-research` in `agy` reaches the Search bridge through MCP tools instead (silicon-valley#335, #276, #277).
 - Distribution (Decision 4) landed with #269: [installer](../config/installer.md), section Stack pack. flint maps its own need only when a pack is set, so a run without a pack writes what it wrote before.
+- MCP servers (Decisions 2 and 4) landed with #276: [installer](../config/installer.md), section Stack pack. A pack without `mcp.json` changes no MCP file. flint edits `.claude.json` as text, like `agy`'s `settings.json`: Claude Code rewrites that file at runtime, so a session open during `./install.sh` can write its old copy back.
 - Placement (Decision 5) landed with #270. flint deleted its `toolchain-installed` and `web-search` skills, so the pack's copies are linked with no `shadowed` warning. The `web-research/v1` section, `validate.py` and the guard moved unchanged to flint skill `web-research-contract`. Agent `web-research` preloads both `web-search` and `web-research-contract`. A machine without a pack has neither stack skill.

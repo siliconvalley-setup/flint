@@ -1169,16 +1169,17 @@ def test_windows_leaves_agy_settings_alone():
 
 # Stack pack (ADR 0016): FLINT_STACK_PACK names a dir; its skills reach every
 # target, its sandbox needs (and flint's) reach agy `permissions.allow`.
-def make_pack(d, skills=('pack-skill',), sandbox=None):
-    """A stack pack dir with one skill dir per name and sandbox.json = sandbox
-    (a dict is dumped, a str written as is, None: no file)."""
+def make_pack(d, skills=('pack-skill',), sandbox=None, mcp=None):
+    """A stack pack dir with one skill dir per name, sandbox.json = sandbox and
+    mcp.json = mcp (a dict is dumped, a str written as is, None: no file)."""
     pack = Path(d) / 'pack'
     for name in skills:
         (pack / 'skills' / name).mkdir(parents=True)
         (pack / 'skills' / name / 'SKILL.md').write_text('---\nname: {}\n---\n'.format(name))
     pack.mkdir(exist_ok=True)
-    if sandbox is not None:
-        (pack / 'sandbox.json').write_text(sandbox if isinstance(sandbox, str) else json.dumps(sandbox))
+    for name, data in (('sandbox.json', sandbox), ('mcp.json', mcp)):
+        if data is not None:
+            (pack / name).write_text(data if isinstance(data, str) else json.dumps(data))
     return pack
 
 
@@ -1357,6 +1358,202 @@ def test_a_pack_path_that_is_no_dir_is_warned_and_ignored():
             assert r.returncode == 0, r.stderr
             assert pack_warnings(r) == ['FLINT_STACK_PACK={} is not an absolute dir path; '
                                         'no stack pack'.format(value)], r.stderr
+
+
+# Stack pack MCP servers (ADR 0016, #276): mcp.json reaches Claude Code user
+# scope, agy mcp_config.json + one allow rule per tool, OpenCode remote servers.
+BRIDGE = 'http://127.0.0.1:3002/mcp'
+PACK_MCP = {'servers': {'search-bridge': {'type': 'http', 'url': BRIDGE,
+                                          'tools': ['search', 'read', 'map']}}}
+USER_CLAUDE_JSON = ('{\n  "numStartups": 3,\n  "mcpServers": {\n    "figcraft": {\n      "type": "stdio",\n'
+                    '      "command": "figcraft"\n    }\n  },\n  "userID": "u"\n}\n',
+                    '{"numStartups":3,"userID":"u"}', '{\r\n\t"numStartups": 3\r\n}\r\n')
+
+
+def claude_json(cfg):
+    """Claude Code's global config: <CLAUDE_CONFIG_DIR>/.claude.json."""
+    return Path(cfg) / '.claude.json'
+
+
+def mcp_case(d, claude_text='{}', opencode=True):
+    """(clone, home, config dir, pack) with mcp.json, agy CLI settings.json,
+    .claude.json = claude_text (None: no file) and an OpenCode root."""
+    clone, home, _, cfg = agy_case(d, '{"model": "x"}')
+    if opencode:
+        (home / '.config' / 'opencode').mkdir(parents=True)
+    if claude_text is not None:
+        cfg.mkdir(parents=True, exist_ok=True)
+        claude_json(cfg).write_text(claude_text, newline='')
+    return clone, home, cfg, make_pack(d, mcp=PACK_MCP)
+
+
+def servers(home, cfg):
+    """{target: its search-bridge entry, or None} after a run."""
+    def get(f, *path):
+        data = json.loads(f.read_text()) if f.is_file() and f.read_text().strip() else {}
+        for key in path:
+            data = data.get(key, {}) if isinstance(data, dict) else {}
+        return data or None
+    return {'claude': get(claude_json(cfg), 'mcpServers', 'search-bridge'),
+            'antigravity': get(home / '.gemini' / 'config' / 'mcp_config.json', 'mcpServers',
+                               'search-bridge'),
+            'opencode': get(home / '.config' / 'opencode' / 'opencode.json', 'mcp', 'servers',
+                            'search-bridge')}
+
+
+def mcp_rules(home):
+    """The `mcp(...)` entries of agy's `permissions.allow`."""
+    cfg = json.loads((home / '.gemini' / AGY_SETTINGS).read_text())
+    return [e for e in cfg.get('permissions', {}).get('allow', []) if e.startswith('mcp(')]
+
+
+FLINT_SERVERS = {'claude': {'type': 'http', 'url': BRIDGE},
+                 'antigravity': {'serverUrl': BRIDGE},
+                 'opencode': {'type': 'remote', 'url': BRIDGE}}
+MCP_RULES = ['mcp(search-bridge/search)', 'mcp(search-bridge/read)', 'mcp(search-bridge/map)']
+
+
+def test_a_pack_mcp_server_reaches_every_target_and_uninstall_restores_them():
+    for text in USER_CLAUDE_JSON:
+        with tempfile.TemporaryDirectory() as d:
+            clone, home, cfg, pack = mcp_case(d, text)
+            r = run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack))
+            assert r.returncode == 0 and pack_warnings(r) == [] and 'MCP' not in r.stderr, r.stderr
+            assert servers(home, cfg) == FLINT_SERVERS, text
+            user = json.loads(text)
+            assert {k: v for k, v in json.loads(claude_json(cfg).read_text()).items()
+                    if k != 'mcpServers'} == {k: v for k, v in user.items() if k != 'mcpServers'}
+            assert json.loads(claude_json(cfg).read_text())['mcpServers'].get('figcraft') == \
+                user.get('mcpServers', {}).get('figcraft')
+            f = home / '.gemini' / AGY_SETTINGS
+            assert mcp_rules(home) == MCP_RULES and allow(f)[-3:] == MCP_RULES
+            files = [claude_json(cfg), home / '.gemini' / 'config' / 'mcp_config.json',
+                     home / '.config' / 'opencode' / 'opencode.json', f]
+            once = [(p.read_bytes(), p.stat().st_mtime_ns) for p in files]
+            assert run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack)).returncode == 0
+            assert [(p.read_bytes(), p.stat().st_mtime_ns) for p in files] == once   # no byte
+            r = run_cli(cfg, '--uninstall', root=clone, home=home)
+            assert r.returncode == 0, r.stderr
+            assert claude_json(cfg).read_bytes() == text.encode(), text
+            assert not files[1].exists() and not files[2].exists()      # flint created them
+            assert f.read_text() == '{"model": "x"}'
+
+
+def test_a_server_the_pack_drops_or_changes_leaves_exactly_what_flint_wrote():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home, cfg, pack = mcp_case(d, USER_CLAUDE_JSON[0])
+        oc = home / '.config' / 'opencode' / 'opencode.json'
+        oc.write_text('{"mcp": {"servers": {"mine": {"type": "remote", "url": "http://x"}}}}')
+        assert run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack)).returncode == 0
+        moved = dict(PACK_MCP['servers']['search-bridge'], url='http://127.0.0.1:3003/mcp')
+        (pack / 'mcp.json').write_text(json.dumps({'servers': {'search-bridge': moved}}))
+        assert run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack)).returncode == 0
+        assert {t: e and (e.get('url') or e.get('serverUrl')) for t, e in servers(home, cfg).items()} == \
+            dict.fromkeys(FLINT_SERVERS, moved['url'])
+        (pack / 'mcp.json').write_text('{"servers": {}}')
+        r = run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack))
+        assert r.returncode == 0, r.stderr
+        assert servers(home, cfg) == dict.fromkeys(FLINT_SERVERS)
+        assert claude_json(cfg).read_text() == USER_CLAUDE_JSON[0]
+        assert json.loads(oc.read_text())['mcp'] == {'servers': {'mine': {'type': 'remote', 'url': 'http://x'}}}
+        assert not (home / '.gemini' / 'config' / 'mcp_config.json').exists()
+        assert mcp_rules(home) == []
+        assert 'mcp_servers' not in json.loads((cfg / '.flint-state.json').read_text())
+
+
+def test_a_users_server_of_the_same_name_is_never_touched_and_warned_once():
+    mine = {'claude': {'type': 'http', 'url': 'http://mine/mcp'}, 'antigravity': {'serverUrl': 'http://mine/mcp'},
+            'opencode': {'type': 'remote', 'url': 'http://mine/mcp'}}
+    with tempfile.TemporaryDirectory() as d:
+        clone, home, cfg, pack = mcp_case(d, json.dumps({'mcpServers': {'search-bridge': mine['claude']}}))
+        (home / '.gemini' / 'config').mkdir(parents=True)
+        files = {'claude': claude_json(cfg), 'antigravity': home / '.gemini' / 'config' / 'mcp_config.json',
+                 'opencode': home / '.config' / 'opencode' / 'opencode.json'}
+        files['antigravity'].write_text(json.dumps({'mcpServers': {'search-bridge': mine['antigravity']}}))
+        files['opencode'].write_text(json.dumps({'mcp': {'servers': {'search-bridge': mine['opencode']}}}))
+        before = {t: f.read_bytes() for t, f in files.items()}
+        for args in ((), (), ('--uninstall',)):
+            r = run_cli(cfg, *args, root=clone, home=home, extra_env=pack_env(pack))
+            assert r.returncode == 0, r.stderr
+            assert servers(home, cfg) == mine, args
+            warned = [line for line in r.stderr.splitlines() if 'MCP server search-bridge' in line]
+            assert sorted(warned) == ([] if args else sorted(
+                "flint: WARN: {}: MCP server search-bridge is yours; flint's not registered".format(f)
+                for f in files.values())), r.stderr
+            assert files['claude'].read_bytes() == before['claude']
+            assert files['antigravity'].read_bytes() == before['antigravity']
+            assert mcp_rules(home) == []
+        assert json.loads(files['opencode'].read_text()) == json.loads(before['opencode'])
+
+
+def test_without_a_pack_or_its_mcp_json_no_mcp_file_changes():
+    for env in ('no pack', 'no mcp.json'):
+        with tempfile.TemporaryDirectory() as d:
+            clone, home, cfg, pack = mcp_case(d, '{"broken": ')       # never read
+            (home / '.gemini' / 'config').mkdir(parents=True)
+            agy_mcp = home / '.gemini' / 'config' / 'mcp_config.json'
+            agy_mcp.write_text('')                                     # as agy creates it
+            if env == 'no mcp.json':
+                (pack / 'mcp.json').unlink()
+            r = run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack) if env != 'no pack' else None)
+            assert r.returncode == 0 and 'MCP' not in r.stderr, r.stderr
+            assert claude_json(cfg).read_text() == '{"broken": ' and agy_mcp.read_bytes() == b''
+            oc = json.loads((home / '.config' / 'opencode' / 'opencode.json').read_text())
+            assert 'mcp' not in oc and 'mcp_servers' not in json.loads((cfg / '.flint-state.json').read_text())
+            assert mcp_rules(home) == []
+
+
+def test_agys_empty_mcp_config_is_written_and_given_back_empty():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home, cfg, pack = mcp_case(d)
+        agy_mcp = home / '.gemini' / 'config' / 'mcp_config.json'
+        agy_mcp.parent.mkdir(parents=True)
+        agy_mcp.write_text('')
+        assert run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack)).returncode == 0
+        assert servers(home, cfg)['antigravity'] == FLINT_SERVERS['antigravity']
+        assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
+        assert agy_mcp.read_bytes() == b''
+
+
+def test_no_claude_json_none_is_created_and_the_run_says_so():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home, cfg, pack = mcp_case(d, None)
+        r = run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack))
+        assert r.returncode == 0, r.stderr
+        assert not claude_json(cfg).exists()
+        assert 'WARN: no {} yet: start Claude Code once'.format(claude_json(cfg)) in r.stderr, r.stderr
+        assert servers(home, cfg)['opencode'] == FLINT_SERVERS['opencode']
+
+
+def test_a_bad_mcp_json_is_warned_and_gives_no_servers():
+    ok = PACK_MCP['servers']['search-bridge']
+    for bad, why in (('{"servers": ', 'not valid JSON'),
+                     ('[]', 'not a JSON object with a `servers` object'),
+                     ({'servers': {'a b': ok}}, 'server a b: not a name of letters, digits, - and _'),
+                     ({'servers': {'s': dict(ok, type='stdio')}}, 'server s: type is not http'),
+                     ({'servers': {'s': dict(ok, url='127.0.0.1:3002')}}, 'server s: url is not an http(s) URL'),
+                     ({'servers': {'s': dict(ok, tools=['*'])}}, 'server s: tools is not a list of tool names')):
+        with tempfile.TemporaryDirectory() as d:
+            clone, home, cfg, _ = mcp_case(d)
+            pack = Path(d) / 'pack'
+            (pack / 'mcp.json').write_text(bad if isinstance(bad, str) else json.dumps(bad))
+            r = run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack))
+            assert r.returncode == 0, r.stderr
+            assert pack_warnings(r) == ['stack pack {}: {}; no servers taken from it'.format(
+                pack / 'mcp.json', why)], (bad, r.stderr)
+            assert servers(home, cfg) == dict.fromkeys(FLINT_SERVERS), bad
+            assert claude_json(cfg).read_text() == '{}'
+
+
+def test_an_entry_the_user_edits_after_install_becomes_theirs():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home, cfg, pack = mcp_case(d, '{}', opencode=False)
+        assert run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack)).returncode == 0
+        edited = '{"mcpServers": {"search-bridge": {"type": "http", "url": "http://mine/mcp"}}}'
+        claude_json(cfg).write_text(edited)
+        assert run_cli(cfg, root=clone, home=home, extra_env=pack_env(pack)).returncode == 0
+        assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
+        assert claude_json(cfg).read_text() == edited
 
 
 # OpenCode target (ADR 0015): two `instructions` entries in the plain-JSON
