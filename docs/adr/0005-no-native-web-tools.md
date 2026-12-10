@@ -173,7 +173,7 @@ Epic silicon-valley#335 (MCP front on the Search bridge), rollout step "Claude C
   - A cp call denied in 3 of 14 runs: `cd <dir> && cp …`, `cd <save root> && cp <name> …`, `cp …; cd …; rg …`. Each run recovered on the next call. The prompt names the bare form (`2026-12-10.3`); the guard stays exact.
   - A project-scope agent copy (`<project>/.claude/agents/`) runs without its frontmatter hooks until the folder is trusted: probe 1 ran unguarded. Eval a branch prompt with `claude -p --agents <file.json>` (CLI agents keep their hooks), guard and validator paths pointed at the branch checkout.
   - Each `read` also returns the first chunk inline (≤ 40,000 characters); the agent quotes from the copy only. Context per read is higher than the old `firecrawl scrape -o`.
-- Open: skill `web-search` (silicon-valley stack pack) still says "Agent `web-research` (Bash only) always takes section **firecrawl**"; silicon-valley#344 owns that line. The agent prompt overrides it.
+- Closed by silicon-valley#344 (`055b636`): skill `web-search` names the MCP tools as the only agent route; the "Agent `web-research` (Bash only) always takes section **firecrawl**" line is gone.
 
 ## Rollback
 
