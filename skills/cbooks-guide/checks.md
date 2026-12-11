@@ -10,7 +10,7 @@ Disclosed reference of [SKILL.md](SKILL.md). The cbooks README lists the verify 
 
 ## Checker
 
-`python3 -I ~/.claude/skills/cbooks-guide/scripts/check-guide.py <file.mdx>` reports sentences over 25 words, paragraphs over 50 (body, list items, FAQ answers, HowTo steps), BR9/BR10 words, unused or undefined footnotes, title over 60 and description over 160 characters. Target: `issues 0`. It counts words; meaning and sources stay your job.
+`python3 -I ~/flint/skills/cbooks-guide/scripts/check-guide.py <file.mdx>` reports sentences over 25 words, paragraphs over 50 (body, list items, FAQ answers, HowTo steps), BR9/BR10 words, unused or undefined footnotes, title over 60 and description over 160 characters. Target: `issues 0`. It counts words; meaning and sources stay your job.
 
 ## Build and tests
 

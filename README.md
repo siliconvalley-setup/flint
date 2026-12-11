@@ -17,7 +17,7 @@ cd ~/flint
 sh test/test.sh       # verify: must end ALL PASS
 ```
 
-Keep clone: config dir links point at it. Uninstall: `./install.sh --uninstall`.
+Keep the clone at `~/flint`: config dir links point at it, and agents, rules and skills name skill files under `~/flint/skills/` (the one path every product's sandbox reads). A clone elsewhere: `./install.sh` warns. Uninstall: `./install.sh --uninstall`.
 
 ## Docs
 

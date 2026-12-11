@@ -31,6 +31,7 @@ Generic. Every rule = bug somebody shipped and fixed.[^caveman][^ponytail] flint
 - **Full rules with examples anchor better than summaries** (caveman `80a317e`: "The old 2-sentence summary was too weak — models drifted back").
 - **Hooks run under non-interactive `/bin/sh`.** PATH narrower than login shell (`node: command not found` on nvm/Nix). Guard each interpreter: `command -v X || <loud marker>`.
 - **UserPromptSubmit exit 2 rejects and erases user prompt.**[^cc-hooks]
+- **A missing hook script passes the call.** Any exit but 2 is a non-blocking error: a guard whose path misses lets everything through. `"onFailure": "block"` on the hook (Claude Code 2.1.295+) refuses the call instead (probe on flint#286).[^cc-hooks]
 
 ## Script invariants
 

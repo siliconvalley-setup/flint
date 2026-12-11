@@ -434,12 +434,9 @@ AGY_TOOLS = {'Bash': ['run_command', 'manage_task'], 'Read': ['read_file'], 'Glo
 AGY_ALL_TOOLS = ['read_file', 'edit_file', 'write_file', 'run_command', 'manage_task', 'search_web']
 AGY_MODELS = {'haiku': 'flash', 'opus': 'pro'}   # sonnet, inherit, unset: the session's model
 AGY_HOOK_EVENTS = ('PreToolUse', 'PostToolUse')
-CLAUDE_SKILLS = '${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/'
-AGY_SKILLS = '$HOME/.gemini/config/skills/'      # mounted in agy's sandbox; ~/.claude is not
+AGY_HOOK_KEYS = ('type', 'command', 'timeout')   # agy docs/hooks; Claude's onFailure has no counterpart
 AGY_PREFACE = ('Antigravity: your instructions are your rules. They use Claude Code names: tool '
-               '`Bash` = `run_command`; a path under `~/.claude/skills/` = the same path under '
-               '`~/.gemini/config/skills/`, in every command too, the exact ones included (the '
-               'sandbox cannot read `~/.claude`).\n')
+               '`Bash` = `run_command`.\n')
 
 
 def agy_agent(src, dst, skills):
@@ -481,8 +478,8 @@ def agy_agent(src, dst, skills):
             'matcher': '|'.join(dict.fromkeys(AGY_TOOLS.get(m, [m])[0]
                                               for m in g.get('matcher', '').split('|'))),
             # FLINT_TARGET: the hook answers in agy's PreToolUse JSON, not Claude's.
-            'hooks': [dict(h, command='FLINT_TARGET=antigravity ' +
-                           h['command'].replace(CLAUDE_SKILLS, AGY_SKILLS))
+            'hooks': [dict({k: v for k, v in h.items() if k in AGY_HOOK_KEYS},
+                           command='FLINT_TARGET=antigravity ' + h['command'])
                       for h in g.get('hooks', []) if h.get('command')]} for g in groups]
     lines = ['---', 'name: ' + json.dumps(name),
              'description: ' + json.dumps((fm.get('description') or '').strip(), ensure_ascii=False),
@@ -1367,6 +1364,9 @@ def uninstall(cfg, state):
 def install(cfg, state):
     """Settings first (policy lands even if a later step fails), then the
     state that names what flint owns, then the network/CLI steps."""
+    if (Path.home() / 'flint').resolve() != ROOT:   # the one path every product's sandbox reads (#286)
+        warn('clone is at {}, not ~/flint: agents, rules and skills name skill files under '
+             '~/flint/skills/ and assume the clone there'.format(ROOT))
     forced = read_json(ROOT / 'settings.json')
     forced['env'] = dict(forced.get('env', {}), **read_env(ROOT / 'env.sh'))
     defaults = read_json(ROOT / 'settings.defaults.json')

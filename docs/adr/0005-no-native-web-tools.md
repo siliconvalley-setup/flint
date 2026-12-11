@@ -175,6 +175,10 @@ Epic silicon-valley#335 (MCP front on the Search bridge), rollout step "Claude C
   - Each `read` also returns the first chunk inline (≤ 40,000 characters); the agent quotes from the copy only. Context per read is higher than the old `firecrawl scrape -o`.
 - Closed by silicon-valley#344 (`055b636`): skill `web-search` names the MCP tools as the only agent route; the "Agent `web-research` (Bash only) always takes section **firecrawl**" line is gone.
 
+## Amendment 2026-12-10 (#286) — validator and guard by the clone path
+
+[ADR 0015](./0015-multi-product-targets.md) Decision 8. Agent `web-research` (`agent_version` `2026-12-10.4`), its guard hook, skill `research`, skill `web-research-contract` and `rules/available_tools.md` name the validator and guard as `~/flint/skills/web-research-contract/…`, the one path the `agy` sandbox also reads. The guard's validator allow now takes only `python3 -I ~/flint/skills/web-research-contract/validate.py stamp|check /tmp/wr-<run>/<file>.json`, and the path must still resolve to the validator next to `guard.py`. The `~/.claude/skills/…` form, the `agy` skill link, `$HOME/…` and absolute spellings are denied. The decisions above stand. Live eval for `2026-12-10.4`: on #286.
+
 ## Rollback
 
 Remove `WebSearch` from `settings.json` `permissions.deny` and its assert in

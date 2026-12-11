@@ -142,6 +142,28 @@ def test_second_install_changes_no_byte():
         assert snapshot(d) == first
 
 
+CLONE_WARN = 'not ~/flint: agents, rules and skills name skill files under ~/flint/skills/'
+
+
+def test_a_clone_outside_home_flint_warns_and_one_at_home_flint_does_not():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home, cfg = make_clone(d).resolve(), agy_home(d), Path(d) / 'cfg'
+        r = run_cli(cfg, root=clone, home=home)
+        assert r.returncode == 0 and r.stderr.count(CLONE_WARN) == 1, r.stderr
+        assert 'clone is at {}, '.format(clone) in r.stderr
+        (home / 'flint').symlink_to(clone)                  # resolved paths compared
+        r = run_cli(cfg, root=clone, home=home)
+        assert r.returncode == 0 and CLONE_WARN not in r.stderr, r.stderr
+        plugin = clone / '.cache' / 'antigravity' / 'flint'
+        first = (snapshot(cfg), snapshot(home), snapshot(plugin))
+        assert run_cli(cfg, root=clone, home=home).returncode == 0
+        assert (snapshot(cfg), snapshot(home), snapshot(plugin)) == first
+        (home / 'flint').unlink()
+        clone.rename(home / 'flint')                        # the clone itself at ~/flint
+        r = run_cli(cfg, root=home / 'flint', home=home)
+        assert r.returncode == 0 and CLONE_WARN not in r.stderr, r.stderr
+
+
 def test_uninstall_leaves_only_what_was_there_before():
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / 'settings.json').write_text(json.dumps(USER_SETTINGS))
@@ -901,7 +923,7 @@ def test_antigravity_ships_one_subagent_per_flint_agent():
         assert fm['inheritMcp'] == 'true'
         assert fm['skills'] == [str(pack / 'skills' / 'web-search'),
                                 str(clone / 'skills' / 'web-research-contract')]
-        assert '~/.gemini/config/skills/' in body and '@[' not in body   # agy: no include in a body
+        assert body == install.AGY_PREFACE and '@[' not in body   # agy: no include in a body
         # Body and preloaded skills arrive as wrapper rules: agy expands includes there.
         wanted = [('web-research', clone / 'agents' / 'web-research.md'),
                   ('web-search', pack / 'skills' / 'web-search' / 'SKILL.md'),
@@ -916,8 +938,10 @@ def test_antigravity_ships_one_subagent_per_flint_agent():
         [group] = hooks['web-research']['PreToolUse']
         assert group['matcher'] == 'run_command'
         assert group['hooks'] == [{'type': 'command', 'command':
-                                   'FLINT_TARGET=antigravity sh "$HOME/.gemini/config/skills/'
+                                   'FLINT_TARGET=antigravity sh "$HOME/flint/skills/'
                                    'web-research-contract/guard.sh"'}]
+        for f in [*(plugin / 'agents').iterdir(), *(plugin / 'agent-hooks').iterdir()]:
+            assert '.claude' not in f.read_text(encoding='utf-8'), f   # the agy sandbox cannot read it (#286)
         fm, _ = agy_subagent(plugin, 'epic-ticket')                 # no tools: agy's full set
         assert fm['model'] == 'pro' and 'rules' in fm and 'hooks' not in fm
         assert fm['tools'] == ['read_file', 'edit_file', 'write_file', 'run_command',

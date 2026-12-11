@@ -14,7 +14,7 @@ Local model = `claude-omlx` (oMLX server on 127.0.0.1; silicon-valley pins the m
 | T3 diff review | `diff.patch` (+ touched files) | `diff-review.md` | `Read diff.patch; list bugs worst first with file:line.` |
 | T4 plan audit | `plan.md` (+ cited files) | `plan-audit.md` | `Read plan.md; list blockers with evidence.` |
 
-Prompt files sit in `~/.claude/skills/local-delegate/prompts/`.
+Prompt files sit in `~/flint/skills/local-delegate/prompts/`.
 
 ## Steps
 
@@ -36,7 +36,7 @@ Prompt files sit in `~/.claude/skills/local-delegate/prompts/`.
 3. **Run.** Bash with `run_in_background: true` (a run takes 1–9 min; the foreground limit kills it). Wait for the completion notice; never poll.
 
    ```bash
-   (cd <dir> && printf '%s\n' '<task prompt>' | CLAUDE_CODE_EXTRA_BODY='{"thinking":{"type":"enabled","budget_tokens":2048}}' claude-omlx -p --restricted --strict-mcp-config --tools=Read,Grep,Glob --permission-mode dontAsk --append-system-prompt-file ~/.claude/skills/local-delegate/prompts/<prompt file>)
+   (cd <dir> && printf '%s\n' '<task prompt>' | CLAUDE_CODE_EXTRA_BODY='{"thinking":{"type":"enabled","budget_tokens":2048}}' claude-omlx -p --restricted --strict-mcp-config --tools=Read,Grep,Glob --permission-mode dontAsk --append-system-prompt-file ~/flint/skills/local-delegate/prompts/<prompt file>)
    ```
 
    Every flag is a guard: keep each one (see *Why the flags*).
