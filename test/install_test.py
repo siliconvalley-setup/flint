@@ -878,7 +878,7 @@ def test_antigravity_wrappers_include_each_rule_and_the_style():
             assert len(expand(text).encode('utf-8')) < 24000, w.name   # agy cuts at 24,000 B
 
 
-def agy_agent(plugin, name):
+def agy_subagent(plugin, name):
     """(frontmatter, body) of a generated subagent file."""
     text = (plugin / 'agents' / (name + '.md')).read_text(encoding='utf-8')
     return install.frontmatter(text), text.split('\n---\n', 1)[1]
@@ -894,7 +894,7 @@ def test_antigravity_ships_one_subagent_per_flint_agent():
         names = sorted(install.frontmatter(f.read_text(encoding='utf-8'))['name']
                        for f in (clone / 'agents').glob('*.md'))
         assert sorted(p.stem for p in (plugin / 'agents').iterdir()) == names
-        fm, body = agy_agent(plugin, 'web-research')
+        fm, body = agy_subagent(plugin, 'web-research')
         assert fm['subagent'] == 'true' and fm['mainAgent'] == 'false'
         assert fm['model'] == 'inherit'                          # sonnet: the session's model
         assert fm['tools'] == ['run_command', 'manage_task']     # Bash; MCP tools: inheritMcp
@@ -918,11 +918,11 @@ def test_antigravity_ships_one_subagent_per_flint_agent():
         assert group['hooks'] == [{'type': 'command', 'command':
                                    'FLINT_TARGET=antigravity sh "$HOME/.gemini/config/skills/'
                                    'web-research-contract/guard.sh"'}]
-        fm, _ = agy_agent(plugin, 'epic-ticket')                 # no tools: agy's full set
+        fm, _ = agy_subagent(plugin, 'epic-ticket')                 # no tools: agy's full set
         assert fm['model'] == 'pro' and 'rules' in fm and 'hooks' not in fm
         assert fm['tools'] == ['read_file', 'edit_file', 'write_file', 'run_command',
                                'manage_task', 'search_web']
-        assert agy_agent(plugin, 'Explore')[0]['model'] == 'flash'
+        assert agy_subagent(plugin, 'Explore')[0]['model'] == 'flash'
         assert run_cli(cfg, '--uninstall', root=clone, home=home).returncode == 0
         assert not (home / '.gemini' / 'config' / 'plugins' / 'flint').exists()
 
@@ -933,7 +933,7 @@ def test_an_agent_skill_flint_does_not_ship_is_left_out_with_a_warning():
         r = run_cli(Path(d) / 'cfg', root=clone, home=home)     # no pack: no web-search
         assert r.returncode == 0, r.stderr
         assert 'agent web-research: skill web-search not found; left out' in r.stderr
-        fm, _ = agy_agent(clone / '.cache' / 'antigravity' / 'flint', 'web-research')
+        fm, _ = agy_subagent(clone / '.cache' / 'antigravity' / 'flint', 'web-research')
         assert fm['skills'] == [str(clone / 'skills' / 'web-research-contract')]
 
 
@@ -945,11 +945,39 @@ def test_frontmatter_reads_every_agent_as_yaml_does():
         return
     for f in sorted((ROOT / 'agents').glob('*.md')):
         text = f.read_text(encoding='utf-8')
-        want = yaml.safe_load(text.split('\n---', 2)[0][4:])
-        scalars = lambda v: ({k: scalars(x) for k, x in v.items()} if isinstance(v, dict) else  # noqa: E731
-                             [scalars(x) for x in v] if isinstance(v, list) else
-                             str(v).lower() if isinstance(v, bool) else str(v))
-        assert install.frontmatter(text) == scalars(want), f
+        assert install.frontmatter(text) == as_strings(yaml.safe_load(text.split('\n---', 2)[0][4:])), f
+
+
+def as_strings(v):
+    """PyYAML's value with every scalar as frontmatter() gives it: a string."""
+    if isinstance(v, dict):
+        return {k: as_strings(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [as_strings(x) for x in v]
+    return str(v).lower() if isinstance(v, bool) else str(v)
+
+
+def test_frontmatter_reads_comments_flow_lists_and_quotes():
+    text = ('---\nname: x\nmodel: opus # tail\ndescription: "a: b" # c\nnote: |\n'
+            '  # not a comment\n  line2\nskills: [a, b]\nother: \'it\'\'s\' # c\n# a comment\n'
+            'hooks:\n  PreToolUse:\n    - matcher: Bash\n      hooks:\n'
+            '        - type: command\n          command: sh g.sh\n---\nbody')
+    assert install.frontmatter(text) == {
+        'name': 'x', 'model': 'opus', 'description': 'a: b', 'note': '# not a comment\nline2\n',
+        'skills': ['a', 'b'], 'other': "it's",
+        'hooks': {'PreToolUse': [{'matcher': 'Bash', 'hooks': [{'type': 'command', 'command': 'sh g.sh'}]}]}}
+    assert install.frontmatter('no frontmatter') == {}
+
+
+def test_an_agent_with_unreadable_frontmatter_gets_no_subagent_and_a_warning():
+    with tempfile.TemporaryDirectory() as d:
+        clone, home = make_clone(d).resolve(), agy_home(d)
+        (clone / 'agents' / 'broken.md').write_text('---\nname: broken\ndescription: "open\n---\nbody\n')
+        r = run_cli(Path(d) / 'cfg', root=clone, home=home)
+        assert r.returncode == 0, r.stderr
+        assert 'broken.md: frontmatter not read; no Antigravity subagent' in r.stderr
+        assert (clone / '.cache' / 'antigravity' / 'flint' / 'agents' / 'web-research.md').is_file()
+        assert not (clone / '.cache' / 'antigravity' / 'flint' / 'agents' / 'broken.md').exists()
 
 
 def test_write_agy_plugin_drops_a_removed_rule_and_rewrites_nothing_equal():

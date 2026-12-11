@@ -438,13 +438,18 @@ CLAUDE_SKILLS = '${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/'
 AGY_SKILLS = '$HOME/.gemini/config/skills/'      # mounted in agy's sandbox; ~/.claude is not
 AGY_PREFACE = ('Antigravity: your instructions are your rules. They use Claude Code names: tool '
                '`Bash` = `run_command`; a path under `~/.claude/skills/` = the same path under '
-               '`~/.gemini/config/skills/` (the sandbox cannot read `~/.claude`).\n')
+               '`~/.gemini/config/skills/`, in every command too, the exact ones included (the '
+               'sandbox cannot read `~/.claude`).\n')
 
 
 def agy_agent(src, dst, skills):
     """{rel path: text} of agent file src as an agy subagent in plugin dst:
     agents/<name>.md, its wrapper rules and its hooks file."""
-    fm = frontmatter(src.read_text(encoding='utf-8'))
+    try:
+        fm = frontmatter(src.read_text(encoding='utf-8'))
+    except (ValueError, AttributeError):
+        warn('agent {}: frontmatter not read; no Antigravity subagent'.format(src))
+        return {}
     name = fm.get('name') or src.stem
     tools = [] if fm.get('tools') else list(AGY_ALL_TOOLS)
     mcp = False
@@ -472,13 +477,15 @@ def agy_agent(src, dst, skills):
             warn('agent {}: hook event {} has no Antigravity counterpart; left out'.format(name, event))
             continue
         hooks[event] = [{
-            'matcher': '|'.join(AGY_TOOLS.get(m, [m])[0] for m in g.get('matcher', '').split('|')),
+            # Bash -> run_command only: a guard reads run_command's payload.
+            'matcher': '|'.join(dict.fromkeys(AGY_TOOLS.get(m, [m])[0]
+                                              for m in g.get('matcher', '').split('|'))),
             # FLINT_TARGET: the hook answers in agy's PreToolUse JSON, not Claude's.
             'hooks': [dict(h, command='FLINT_TARGET=antigravity ' +
                            h['command'].replace(CLAUDE_SKILLS, AGY_SKILLS))
-                      for h in g.get('hooks', [])]} for g in groups]
+                      for h in g.get('hooks', []) if h.get('command')]} for g in groups]
     lines = ['---', 'name: ' + json.dumps(name),
-             'description: ' + json.dumps(fm.get('description', '').strip(), ensure_ascii=False),
+             'description: ' + json.dumps((fm.get('description') or '').strip(), ensure_ascii=False),
              'subagent: true', 'mainAgent: false',
              'model: ' + AGY_MODELS.get(fm.get('model'), 'inherit'),
              'tools:' + ('' if tools else ' []')] + ['  - ' + t for t in tools]
@@ -504,14 +511,22 @@ def _names(value):
 
 def frontmatter(text):
     """The YAML frontmatter of text as dicts, lists and strings (no bool or
-    int: `true` stays 'true'), {} without one.
-    shortcut: the block YAML that agents/*.md use (maps, `- ` lists, plain and
-    quoted scalars, `>` and `|` blocks without blank lines); a flow `[a, b]`
-    stays one string. Swap for a YAML parser if an agent needs more."""
+    int: `true` stays 'true'), {} without one. ValueError: a bad quoted scalar.
+    shortcut: the YAML that agents/*.md use (block maps, `- ` lists, plain and
+    quoted scalars, flow lists of plain words, `>` and `|` blocks without blank
+    lines, `#` comments); swap for a YAML parser if an agent needs more."""
     if not text.startswith('---\n'):
         return {}
-    lines = [l for l in text[4:].split('\n---', 1)[0].split('\n')
-             if l.strip() and not l.lstrip().startswith('#')]
+    lines, block = [], None
+    for l in text[4:].split('\n---', 1)[0].split('\n'):
+        if block is not None and l.strip() and _indent(l) > block:
+            lines.append(l)                  # inside a `>`/`|` block: `#` is text
+            continue
+        block = None
+        if l.strip() and not l.lstrip().startswith('#'):
+            lines.append(l)
+            if re.search(r':\s*[>|][-+]?\s*(?:#.*)?$', l):
+                block = _indent(l)
     return _yaml(lines, 0, 0)[0] if lines else {}
 
 
@@ -521,10 +536,13 @@ def _indent(line):
 
 def _scalar(s):
     s = s.strip()
-    if s[:1] == '"':
-        return json.loads(s)
+    if s[:1] == '"':                         # JSON escapes, the common subset of YAML's
+        return json.JSONDecoder().raw_decode(s)[0]
     if s[:1] == "'":
-        return s[1:-1].replace("''", "'")
+        return re.match(r"'((?:[^']|'')*)'", s).group(1).replace("''", "'")
+    s = re.split(r'\s+#', s, 1)[0]
+    if s[:1] == '[' and s[-1:] == ']':
+        return [_scalar(v) for v in s[1:-1].split(',') if v.strip()]
     return s
 
 
@@ -550,12 +568,12 @@ def _yaml(lines, i, ind):
     while i < len(lines) and _indent(lines[i]) == ind and not _item(lines[i], ind):
         key, _, rest = lines[i].strip().partition(':')
         rest, i = rest.strip(), i + 1
-        if rest[:1] in ('>', '|'):
+        if re.match(r'[>|][-+]?\s*(?:#.*)?$', rest):
             block = []
             while i < len(lines) and _indent(lines[i]) > ind:
                 block.append(lines[i].strip())
                 i += 1
-            out[key] = (' ' if rest[0] == '>' else '\n').join(block) + ('' if rest.endswith('-') else '\n')
+            out[key] = (' ' if rest[0] == '>' else '\n').join(block) + ('' if rest[1:2] == '-' else '\n')
         elif rest:
             out[key] = _scalar(rest)
         elif i < len(lines) and (_indent(lines[i]) > ind or _item(lines[i], ind)):
