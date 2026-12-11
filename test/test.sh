@@ -222,6 +222,10 @@ printf 'not json' | sh "$G" | grep -q 'WEB-RESEARCH GUARD ERROR'; ck $? "18 guar
 sleep 2; grep -q '"deny"' "$FX/guard2.out"; ck $? "18 guard: verdict with stdin held open"; wait
 env -i PATH="$BIN" /bin/sh "$G" < /dev/null | grep -q 'not on PATH'; ck $? "18 guard: no python -> deny marker"
 bash -n "$G" && sh -n "$G"; ck $? "18 guard: bash/sh syntax"
+# The hook as the agent frontmatter registers it (#286): it finds the guard through ~/flint.
+HC="$("$PY" -c 'import install; print(install.frontmatter(open("agents/web-research.md").read())["hooks"]["PreToolUse"][0]["hooks"][0]["command"])')"
+printf '{"tool_name":"Bash","tool_input":{"command":"git status"}}' | env HOME="$GH" sh -c "$HC" | grep -q '"deny"'
+ck $? "18 guard: registered hook command runs the guard"
 # agy subagent hook (#271): FLINT_TARGET=antigravity, agy payload in, agy verdict out.
 ga() {
     "$PY" -c 'import json,sys; print(json.dumps({"hookEventName":"PreToolUse","toolCall":{"name":"run_command","args":{"CommandLine":sys.argv[1]}}}))' "$2" \

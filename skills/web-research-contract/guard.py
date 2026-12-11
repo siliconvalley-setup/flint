@@ -57,11 +57,9 @@ TAIL = (
 
 # Allow rule, checked first (flint#151): the whole command is one validator
 # run, `python3 -I ~/flint/skills/web-research-contract/validate.py
-# stamp|check /tmp/wr-<run>/<file>.json`. The path is the clone path that
-# every product's sandbox can read (flint#286); `~/.claude/skills/...` and
-# other spellings are denied. Narrow char classes: no separator, redirect,
-# quote, expansion or `..`; the path resolves to the validator next to this
-# file.
+# stamp|check /tmp/wr-<run>/<file>.json`, nothing else: the clone path is the
+# one every product's sandbox reads (flint#286). The path must resolve to the
+# validator next to this file.
 VALIDATOR = re.compile(
     r"python3 -I (~/flint/skills/web-research-contract/validate\.py) (?:stamp|check) "
     r"/tmp/wr-[\w-]+/[\w.-]+\.json", re.ASCII)

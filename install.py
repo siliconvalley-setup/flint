@@ -434,6 +434,7 @@ AGY_TOOLS = {'Bash': ['run_command', 'manage_task'], 'Read': ['read_file'], 'Glo
 AGY_ALL_TOOLS = ['read_file', 'edit_file', 'write_file', 'run_command', 'manage_task', 'search_web']
 AGY_MODELS = {'haiku': 'flash', 'opus': 'pro'}   # sonnet, inherit, unset: the session's model
 AGY_HOOK_EVENTS = ('PreToolUse', 'PostToolUse')
+AGY_HOOK_KEYS = ('type', 'command', 'timeout')   # agy docs/hooks; Claude's onFailure has no counterpart
 AGY_PREFACE = ('Antigravity: your instructions are your rules. They use Claude Code names: tool '
                '`Bash` = `run_command`.\n')
 
@@ -477,7 +478,8 @@ def agy_agent(src, dst, skills):
             'matcher': '|'.join(dict.fromkeys(AGY_TOOLS.get(m, [m])[0]
                                               for m in g.get('matcher', '').split('|'))),
             # FLINT_TARGET: the hook answers in agy's PreToolUse JSON, not Claude's.
-            'hooks': [dict(h, command='FLINT_TARGET=antigravity ' + h['command'])
+            'hooks': [dict({k: v for k, v in h.items() if k in AGY_HOOK_KEYS},
+                           command='FLINT_TARGET=antigravity ' + h['command'])
                       for h in g.get('hooks', []) if h.get('command')]} for g in groups]
     lines = ['---', 'name: ' + json.dumps(name),
              'description: ' + json.dumps((fm.get('description') or '').strip(), ensure_ascii=False),

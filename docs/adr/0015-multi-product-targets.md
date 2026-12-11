@@ -81,7 +81,7 @@ Slices (epic #97): Antigravity rules and style landed with #239, Antigravity ski
 ## Consequences
 
 - ADR 0010 Decision 1 ("flint serves Claude Code only") is superseded; its derivado argument holds, because targets use live pointers.
-- One clone location (Decision 8): a clone outside `~/flint` installs, with one warning per run, but every skill file path in shared text (the `web-research` validator and guard among them) misses it.
+- One clone location (Decision 8): a clone outside `~/flint` installs, with one warning per run, but every skill file path in shared text (the `web-research` validator and guard among them) misses it. Claude Code then refuses every `web-research` Bash call (`onFailure: block` on the guard hook); `agy` documents no fail-closed hook setting.
 - A product that the operator installs later is picked up by the next `./install.sh`.
 - Never run `agy plugin <sub> --help`: `agy` runs `<sub>` with `--help` as its argument (on 2026-12-07 `agy plugin uninstall --help` ran an uninstall). Use `agy help plugin`.
 - Runtime checks that need a signed-in product (probes P1 to P4 on #97) are operator work after the target slices merge. Tests cover the files only, with a fake `HOME` and no product binary; `agy plugin validate --json` runs only where `agy` is on `PATH`.
