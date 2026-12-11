@@ -386,32 +386,201 @@ def agy_pairs(sources):
     if not any((gemini / p).is_dir() for p in AGY_PRODUCTS):
         return []
     plugin = CACHE / 'antigravity' / 'flint'
-    write_agy_plugin(plugin)
+    write_agy_plugin(plugin, skills={name: src for kind, name, src in sources if kind == 'skills'})
     config = gemini / 'config'
     return [(config / 'plugins' / 'flint', plugin)] + \
         [(config / 'skills' / name, src) for kind, name, src in sources if kind == 'skills']
 
 
-def write_agy_plugin(dst, root=ROOT):
-    """The flint plugin in dst: plugin.json, and one always-on wrapper rule per
-    rules/*.md plus one for the ACF style. Each wrapper includes its clone file
-    by absolute path (a relative one resolves from the link's folder), so an
-    edit is live. Equal bytes are not rewritten; a wrapper whose file is gone
-    goes."""
+def write_agy_plugin(dst, root=ROOT, skills=None):
+    """The flint plugin in dst: plugin.json, one always-on wrapper rule per
+    rules/*.md plus one for the ACF style, and one subagent per agents/*.md
+    (agy_agent). Each wrapper includes its clone file by absolute path (a
+    relative one resolves from the link's folder), so an edit is live. skills:
+    {name: dir} the agents may preload. Equal bytes are not rewritten; a file
+    flint no longer generates goes."""
     srcs = sorted((root / 'rules').glob('*.md')) + [root / 'output-styles' / 'acf.md']
-    # shortcut: a `)` in the clone path or `]` in a file name breaks the
-    # include; escape them if a clone ever lives at such a path.
-    files = {Path('rules') / f.name: '---\ntrigger: always_on\n---\n@[{}]({})\n'
-             .format(f.stem, f.as_posix()) for f in srcs if f.is_file()}
+    files = {Path('rules') / f.name: _wrapper(f.stem, f) for f in srcs if f.is_file()}
     files[Path('plugin.json')] = '{"name": "flint"}\n'
-    (dst / 'rules').mkdir(parents=True, exist_ok=True)
-    for old in (dst / 'rules').iterdir():
-        if Path('rules') / old.name not in files:
+    for f in sorted((root / 'agents').glob('*.md')):
+        files.update(agy_agent(f, dst, skills or {}))
+    for old in sorted(dst.rglob('*'), reverse=True):     # children before their dir
+        if old.is_dir() and not old.is_symlink():
+            if not any(old.iterdir()):
+                old.rmdir()
+        elif old.relative_to(dst) not in files:
             old.unlink()
     for rel, text in files.items():
         p = dst / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
         if not (p.is_file() and p.read_text(encoding='utf-8') == text):
             p.write_text(text, encoding='utf-8')
+
+
+def _wrapper(label, src):
+    """An always-on rule that includes src. shortcut: a `)` in the clone path
+    or `]` in a label breaks the include; escape them if one ever does."""
+    return '---\ntrigger: always_on\n---\n@[{}]({})\n'.format(label, src.as_posix())
+
+
+# Agents (#271). agy expands includes in rules, not in an agent body (probe on
+# #271), so the body and each preloaded skill reach the agent as wrapper rules
+# named in its `rules:` key; agy loads them outside the plugin's rules/. Tool
+# names: agy's bundled skill migrate-agent-settings (no `tools` = this full
+# set; an unknown name can hang the subagent). MCP tools come with inheritMcp.
+AGY_TOOLS = {'Bash': ['run_command', 'manage_task'], 'Read': ['read_file'], 'Glob': ['read_file'],
+             'Grep': ['read_file'], 'Edit': ['edit_file'], 'MultiEdit': ['edit_file'],
+             'Write': ['write_file'], 'WebSearch': ['search_web'], 'WebFetch': ['search_web']}
+AGY_ALL_TOOLS = ['read_file', 'edit_file', 'write_file', 'run_command', 'manage_task', 'search_web']
+AGY_MODELS = {'haiku': 'flash', 'opus': 'pro'}   # sonnet, inherit, unset: the session's model
+AGY_HOOK_EVENTS = ('PreToolUse', 'PostToolUse')
+CLAUDE_SKILLS = '${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/'
+AGY_SKILLS = '$HOME/.gemini/config/skills/'      # mounted in agy's sandbox; ~/.claude is not
+AGY_PREFACE = ('Antigravity: your instructions are your rules. They use Claude Code names: tool '
+               '`Bash` = `run_command`; a path under `~/.claude/skills/` = the same path under '
+               '`~/.gemini/config/skills/`, in every command too, the exact ones included (the '
+               'sandbox cannot read `~/.claude`).\n')
+
+
+def agy_agent(src, dst, skills):
+    """{rel path: text} of agent file src as an agy subagent in plugin dst:
+    agents/<name>.md, its wrapper rules and its hooks file."""
+    try:
+        fm = frontmatter(src.read_text(encoding='utf-8'))
+    except (ValueError, AttributeError):
+        warn('agent {}: frontmatter not read; no Antigravity subagent'.format(src))
+        return {}
+    name = fm.get('name') or src.stem
+    tools = [] if fm.get('tools') else list(AGY_ALL_TOOLS)
+    mcp = False
+    for t in _names(fm.get('tools')):
+        if t.startswith('mcp__'):
+            mcp = True
+        elif t in AGY_TOOLS:
+            tools += AGY_TOOLS[t]
+        else:
+            warn('agent {}: tool {} has no Antigravity name; left out'.format(name, t))
+    denied = {a for t in _names(fm.get('disallowedTools')) for a in AGY_TOOLS.get(t, [])}
+    tools = [t for t in dict.fromkeys(tools) if t not in denied]
+    out, rules = {}, Path('agent-rules') / name
+    out[rules / 'body.md'] = _wrapper(name, src)
+    skill_dirs = []
+    for skill in _names(fm.get('skills')):
+        if skill in skills:
+            skill_dirs.append(skills[skill].as_posix())
+            out[rules / ('skill-' + skill + '.md')] = _wrapper(skill, skills[skill] / 'SKILL.md')
+        else:
+            warn('agent {}: skill {} not found; left out'.format(name, skill))
+    hooks = {}
+    for event, groups in (fm.get('hooks') or {}).items():
+        if event not in AGY_HOOK_EVENTS:
+            warn('agent {}: hook event {} has no Antigravity counterpart; left out'.format(name, event))
+            continue
+        hooks[event] = [{
+            # Bash -> run_command only: a guard reads run_command's payload.
+            'matcher': '|'.join(dict.fromkeys(AGY_TOOLS.get(m, [m])[0]
+                                              for m in g.get('matcher', '').split('|'))),
+            # FLINT_TARGET: the hook answers in agy's PreToolUse JSON, not Claude's.
+            'hooks': [dict(h, command='FLINT_TARGET=antigravity ' +
+                           h['command'].replace(CLAUDE_SKILLS, AGY_SKILLS))
+                      for h in g.get('hooks', []) if h.get('command')]} for g in groups]
+    lines = ['---', 'name: ' + json.dumps(name),
+             'description: ' + json.dumps((fm.get('description') or '').strip(), ensure_ascii=False),
+             'subagent: true', 'mainAgent: false',
+             'model: ' + AGY_MODELS.get(fm.get('model'), 'inherit'),
+             'tools:' + ('' if tools else ' []')] + ['  - ' + t for t in tools]
+    if mcp:
+        lines.append('inheritMcp: true')
+    if hooks:
+        out[Path('agent-hooks') / (name + '.json')] = json.dumps({name: hooks}, indent=2) + '\n'
+    for key, paths in (('skills', skill_dirs),
+                       ('rules', [(dst / r).as_posix() for r in out if r.suffix == '.md']),
+                       ('hooks', [(dst / r).as_posix() for r in out if r.suffix == '.json'])):
+        if paths:
+            lines += [key + ':'] + ['  - ' + json.dumps(p) for p in paths]
+    out[Path('agents') / (name + '.md')] = '\n'.join(lines) + '\n---\n' + AGY_PREFACE
+    return out
+
+
+def _names(value):
+    """A Claude tool or skill list: YAML list or comma-separated string."""
+    if isinstance(value, list):
+        return value
+    return [v.strip() for v in (value or '').split(',') if v.strip()]
+
+
+def frontmatter(text):
+    """The YAML frontmatter of text as dicts, lists and strings (no bool or
+    int: `true` stays 'true'), {} without one. ValueError: a bad quoted scalar.
+    shortcut: the YAML that agents/*.md use (block maps, `- ` lists, plain and
+    quoted scalars, flow lists of plain words, `>` and `|` blocks without blank
+    lines, `#` comments); swap for a YAML parser if an agent needs more."""
+    if not text.startswith('---\n'):
+        return {}
+    lines, block = [], None
+    for l in text[4:].split('\n---', 1)[0].split('\n'):
+        if block is not None and l.strip() and _indent(l) > block:
+            lines.append(l)                  # inside a `>`/`|` block: `#` is text
+            continue
+        block = None
+        if l.strip() and not l.lstrip().startswith('#'):
+            lines.append(l)
+            if re.search(r':\s*[>|][-+]?\s*(?:#.*)?$', l):
+                block = _indent(l)
+    return _yaml(lines, 0, 0)[0] if lines else {}
+
+
+def _indent(line):
+    return len(line) - len(line.lstrip(' '))
+
+
+def _scalar(s):
+    s = s.strip()
+    if s[:1] == '"':                         # JSON escapes, the common subset of YAML's
+        return json.JSONDecoder().raw_decode(s)[0]
+    if s[:1] == "'":
+        return re.match(r"'((?:[^']|'')*)'", s).group(1).replace("''", "'")
+    s = re.split(r'\s+#', s, 1)[0]
+    if s[:1] == '[' and s[-1:] == ']':
+        return [_scalar(v) for v in s[1:-1].split(',') if v.strip()]
+    return s
+
+
+def _item(line, ind):
+    return _indent(line) == ind and line.lstrip().startswith('- ')
+
+
+def _yaml(lines, i, ind):
+    """(value, next index) of the block that starts at lines[i], indent ind.
+    Edits lines: a `- key: v` item becomes `key: v` two columns in."""
+    if _item(lines[i], ind):
+        out = []
+        while i < len(lines) and _item(lines[i], ind):
+            item = lines[i].lstrip()[2:]
+            if re.match(r'[\w-]+:(?:\s|$)', item):
+                lines[i] = ' ' * (ind + 2) + item
+                value, i = _yaml(lines, i, ind + 2)
+            else:
+                value, i = _scalar(item), i + 1
+            out.append(value)
+        return out, i
+    out = {}
+    while i < len(lines) and _indent(lines[i]) == ind and not _item(lines[i], ind):
+        key, _, rest = lines[i].strip().partition(':')
+        rest, i = rest.strip(), i + 1
+        if re.match(r'[>|][-+]?\s*(?:#.*)?$', rest):
+            block = []
+            while i < len(lines) and _indent(lines[i]) > ind:
+                block.append(lines[i].strip())
+                i += 1
+            out[key] = (' ' if rest[0] == '>' else '\n').join(block) + ('' if rest[1:2] == '-' else '\n')
+        elif rest:
+            out[key] = _scalar(rest)
+        elif i < len(lines) and (_indent(lines[i]) > ind or _item(lines[i], ind)):
+            out[key], i = _yaml(lines, i, _indent(lines[i]))
+        else:
+            out[key] = None
+    return out, i
 
 
 # ── OpenCode target: CLI, TUI and desktop share one service (ADR 0015) ────────
