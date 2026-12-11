@@ -142,9 +142,17 @@ ck "$RC" "17 tokscan suite"; [ "$RC" -eq 0 ] || cat "$FX/tokscan.out"
 # 18: web-research Bash guard (skills/web-research-contract/guard.sh, agent frontmatter
 # PreToolUse). Verdict per command class, fail-closed paths, stdin held open.
 G=skills/web-research-contract/guard.sh
+# Fake HOME (#286): ~/flint = this checkout; the old skill links point at it too.
+GH="$FX/wrhome"
+mkdir -p "$GH/.claude/skills" "$GH/.gemini/config/skills" "$FX/other/skills/web-research-contract"
+ln -sfn "$PWD" "$GH/flint"
+ln -sfn "$PWD/skills/web-research-contract" "$GH/.claude/skills/web-research-contract"
+ln -sfn "$PWD/skills/web-research-contract" "$GH/.gemini/config/skills/web-research-contract"
+cp skills/web-research-contract/validate.py "$FX/other/skills/web-research-contract/"
+WV=skills/web-research-contract/validate.py
 gv() {
     "$PY" -c 'import json,sys; print(json.dumps({"tool_name":"Bash","tool_input":{"command":sys.argv[1]}}))' "$2" \
-        | sh "$G" > "$FX/guard.out" 2>/dev/null
+        | env HOME="${GV_HOME:-$GH}" sh "$G" > "$FX/guard.out" 2>/dev/null
     if grep -q '"deny"' "$FX/guard.out"; then V=deny; else V=allow; fi
     [ "$V" = "$1" ]; ck $? "18 guard $1: $3"
 }
@@ -192,9 +200,22 @@ EOF" 'heredoc body'
 gv allow 'rm -rf /tmp/wr-a' 'rm under /tmp'
 gv allow "cd /tmp/wr-a; sed -i -e '/\"id\":\"e8\"/d' result.json" 'sed address /re/ under /tmp'
 gv allow 'curl -sS -G "https://hn.algolia.com/api/v1/search" --data-urlencode "query=claude code" -o /tmp/wr-a/q1.json' 'curl -G query'
-# Validator self-check (flint#151): the exact command passes; a separator after it is denied.
-gv allow "python3 -I $PWD/skills/web-research-contract/validate.py stamp /tmp/wr-a/result.json" 'validator command'
-gv deny "python3 -I $PWD/skills/web-research-contract/validate.py check /tmp/wr-a/result.json; rm -rf ~/flint" 'validator command + separator'
+# Validator self-check (flint#151, #286): only the clone-path form passes; a separator
+# before or after it, the old ~/.claude/skills form and other spellings are denied.
+gv allow "python3 -I ~/flint/$WV stamp /tmp/wr-a/result.json" 'validator command'
+gv allow "python3 -I ~/flint/$WV check /tmp/wr-a/result.json" 'validator check'
+gv deny "python3 -I ~/flint/$WV check /tmp/wr-a/result.json; rm -rf ~/flint" 'validator command + separator'
+gv deny "ls /tmp/wr-a && python3 -I ~/flint/$WV stamp /tmp/wr-a/result.json" 'validator command chained after'
+gv deny "python3 -I ~/flint/$WV stamp /tmp/wr-a/result.json; echo \$?" 'validator command + echo'
+gv deny "python3 -I ~/.claude/$WV stamp /tmp/wr-a/result.json" 'validator via the old ~/.claude/skills path'
+gv deny "python3 -I ~/.claude/$WV stamp /tmp/wr-a/result.json && echo ok" 'old path chained'
+gv deny "python3 -I \$HOME/flint/$WV stamp /tmp/wr-a/result.json" 'validator via the HOME variable'
+gv deny "python3 -I $PWD/$WV stamp /tmp/wr-a/result.json" 'validator via an absolute path'
+gv deny "python3 -I ~/flint/$WV stamp /tmp/wr-a/../x/result.json" 'validator command with ..'
+mkdir -p "$FX/otherhome"; ln -sfn "$FX/other" "$FX/otherhome/flint"
+GV_HOME="$FX/otherhome"
+gv deny "python3 -I ~/flint/$WV stamp /tmp/wr-a/result.json" "the clone link is not the guard's own clone"
+GV_HOME=
 printf 'not json' | sh "$G" | grep -q 'WEB-RESEARCH GUARD ERROR'; ck $? "18 guard: bad payload -> deny marker"
 # Payload sent, stdin kept open 4 s: the verdict must land before EOF.
 { printf '{"tool_name":"Bash","tool_input":{"command":"git status"}}'; sleep 4; } | sh "$G" > "$FX/guard2.out" 2>/dev/null &
@@ -204,19 +225,17 @@ bash -n "$G" && sh -n "$G"; ck $? "18 guard: bash/sh syntax"
 # agy subagent hook (#271): FLINT_TARGET=antigravity, agy payload in, agy verdict out.
 ga() {
     "$PY" -c 'import json,sys; print(json.dumps({"hookEventName":"PreToolUse","toolCall":{"name":"run_command","args":{"CommandLine":sys.argv[1]}}}))' "$2" \
-        | env HOME="${GA_HOME:-$HOME}" FLINT_TARGET=antigravity sh "$G" > "$FX/guard.out" 2>/dev/null
+        | env HOME="$GH" FLINT_TARGET=antigravity sh "$G" > "$FX/guard.out" 2>/dev/null
     "$PY" -c 'import json,sys; v=json.load(open(sys.argv[1])); assert set(v) <= {"decision","reason"}; print(v["decision"])' "$FX/guard.out" > "$FX/guard.v" 2>/dev/null
     [ "$(cat "$FX/guard.v")" = "$1" ]; ck $? "18 guard agy $1: $3"
 }
 ga deny 'git push origin main' 'git'
 ga deny 'firecrawl search "x"' 'firecrawl CLI'
 ga allow 'rg -n x /tmp/wr-a/p-1.md' 'read under /tmp'
-# The command agy's subagent runs: the validator through agy's skill link (fake HOME).
-mkdir -p "$FX/agyhome/.gemini/config/skills"
-ln -sfn "$PWD/skills/web-research-contract" "$FX/agyhome/.gemini/config/skills/web-research-contract"
-GA_HOME="$FX/agyhome"
-ga allow "python3 -I ~/.gemini/config/skills/web-research-contract/validate.py stamp /tmp/wr-a/result.json" 'validator via the agy skill link'
-GA_HOME=
+# The command agy's subagent runs (#286): the clone path; the skill links are denied.
+ga allow "python3 -I ~/flint/$WV stamp /tmp/wr-a/result.json" 'validator via the clone path'
+ga deny "python3 -I ~/.gemini/config/$WV stamp /tmp/wr-a/result.json" 'validator via the agy skill link'
+ga deny "python3 -I ~/.claude/$WV stamp /tmp/wr-a/result.json" 'validator via the old ~/.claude/skills path'
 printf 'not json' | FLINT_TARGET=antigravity sh "$G" | grep -q '^{"decision":"deny","reason":"WEB-RESEARCH GUARD ERROR'; ck $? "18 guard agy: bad payload -> deny marker"
 printf '{"tool_input":{"command":"ls"}}' | FLINT_TARGET=antigravity sh "$G" | grep -q '"deny"'; ck $? "18 guard agy: Claude payload -> deny marker"
 

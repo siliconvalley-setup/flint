@@ -11,6 +11,6 @@ Prompt = one JSON request block (skill **web-research-contract**, section **web-
 
 Your job when its result lands:
 
-1. Gate: `python3 -I ~/.claude/skills/web-research-contract/validate.py check <dir>/result.json` (`dir` from the reply). Exit 1 → `SendMessage` to the same agent with the failure list, once. Still failing → use only the statements whose evidence passes; tell the human.
+1. Gate: `python3 -I ~/flint/skills/web-research-contract/validate.py check <dir>/result.json` (`dir` from the reply). Exit 1 → `SendMessage` to the same agent with the failure list, once. Still failing → use only the statements whose evidence passes; tell the human.
 2. Write the findings to a single Markdown file from the JSON: each answer statement with its evidence quote and source URL. The agent returns text only: Claude Code blocks report files from subagents.
 3. Save it where the repo already keeps such notes; match the existing convention, and if there is none, put it somewhere sensible and say where.

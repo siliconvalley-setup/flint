@@ -56,13 +56,14 @@ TAIL = (
 )
 
 # Allow rule, checked first (flint#151): the whole command is one validator
-# run, `python3 -I <validate.py next to this file> stamp|check
-# /tmp/wr-<run>/<file>.json`. Narrow char classes: no separator, redirect,
-# quote, expansion or `..`; the path is absolute or home-based (a relative
-# one resolves against another cwd than the shell's) and resolves to the
-# real validator.
+# run, `python3 -I ~/flint/skills/web-research-contract/validate.py
+# stamp|check /tmp/wr-<run>/<file>.json`. The path is the clone path that
+# every product's sandbox can read (flint#286); `~/.claude/skills/...` and
+# other spellings are denied. Narrow char classes: no separator, redirect,
+# quote, expansion or `..`; the path resolves to the validator next to this
+# file.
 VALIDATOR = re.compile(
-    r"python3 -I ((?:~|\$HOME|\$\{HOME\})?/[\w./-]+) (?:stamp|check) "
+    r"python3 -I (~/flint/skills/web-research-contract/validate\.py) (?:stamp|check) "
     r"/tmp/wr-[\w-]+/[\w.-]+\.json", re.ASCII)
 
 
@@ -70,9 +71,8 @@ def validator_run(cmd):
     m = VALIDATOR.fullmatch(cmd.strip())
     if not m or ".." in cmd:
         return False
-    path = re.sub(r"^(?:\$HOME|\$\{HOME\})", "~", m.group(1))
     mine = os.path.join(os.path.dirname(os.path.abspath(__file__)), "validate.py")
-    return os.path.realpath(os.path.expanduser(path)) == os.path.realpath(mine)
+    return os.path.realpath(os.path.expanduser(m.group(1))) == os.path.realpath(mine)
 
 
 # Allow rule, checked first (flint#277): MCP `read` with `save: true` writes

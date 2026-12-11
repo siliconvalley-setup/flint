@@ -8,7 +8,7 @@ status: stable
 
 # ADR 0015 — Multi-product targets
 
-Date: 2026-12-07 · Status: accepted · Issue: #239 (epic #97, owner decision 2026-12-07) · Supersedes: Decision 1 of ADR [0010](./0010-claude-code-only.md) · Amended: 2026-12-08, Decision 6 (#255, spec #254); 2026-12-10, Decision 6 (ADR [0016](./0016-stack-packs.md)); 2026-12-10, Decisions 3 and 4: agents reach `antigravity` (#271)
+Date: 2026-12-07 · Status: accepted · Issue: #239 (epic #97, owner decision 2026-12-07) · Supersedes: Decision 1 of ADR [0010](./0010-claude-code-only.md) · Amended: 2026-12-08, Decision 6 (#255, spec #254); 2026-12-10, Decision 6 (ADR [0016](./0016-stack-packs.md)); 2026-12-10, Decisions 3 and 4: agents reach `antigravity` (#271); 2026-12-10, Decision 8: shared text names skill files by the clone path (#286)
 
 ## Context
 
@@ -48,6 +48,18 @@ ADR 0010 dropped Chat and Cowork because flint fed them derivados: lossy copies 
    - Antigravity: `~/.gemini/config/config.json`, `hooks.json`, `plugins.json`, `skills.json`, `import_manifest.json`, and `~/.gemini/antigravity-cli/settings.json` except its `statusLine` key. flint sets that one key where absent (a user value is never touched), only when the file exists, and removes it on `--uninstall` while it still holds flint's value. State: `agy_keys`. Since ADR [0016](./0016-stack-packs.md), flint also appends the `permissions.allow` entries that sandbox needs map to, and removes only its own. Since #276 it also sets the stack pack MCP servers in `~/.gemini/config/mcp_config.json` (`mcpServers` members only).
    - OpenCode: `opencode.jsonc`, `cli.json`, `service.json`, `AGENTS.md`, `plugins/`.
 7. No `--target` flag: no story needs it, and `agy plugin disable flint` is the native toggle. The Windows gate (ADR [0011](./0011-remove-style-hook-and-windows.md)) is unchanged: no target is written there.
+8. Shared text (agents, rules, skills) names a skill file by the clone path, `~/flint/skills/<skill>/…`, never by a product's skill link (`~/.claude/skills/…`, `~/.gemini/config/skills/…`). The README fixes the clone at `~/flint`; `./install.sh` warns when the clone resolves elsewhere. The installer translates no path for a product (amended 2026-12-10, #286). Probe 2026-12-10, `agy --sandbox`, `gemini-4-hydrogen-low`:
+
+   | Path | `agy` sandbox |
+   |---|---|
+   | `~/.claude/skills/…` | denied |
+   | `~/.agents/skills` | denied |
+   | `~/.config/opencode` | denied |
+   | link under `~/.local/share/` to the clone | denied |
+   | `~/.gemini/config/skills/…` | read |
+   | `~/flint/skills/…` (clone) | read |
+
+   Only the clone path works in every product: `~/.gemini/config/skills/` is Antigravity's own dir. Before this, #271 mapped `~/.claude/skills/` to `~/.gemini/config/skills/` in a preface line and in the hook command; the `web-research` subagent still ran the literal `~/.claude/…` stamp first and lost one turn per run.
 
 Slices (epic #97): Antigravity rules and style landed with #239, Antigravity skill links with #240, the `opencode` target with #241. All three rows above are live; `docs/config/installer.md` lists what the installer writes in detail. Runtime checks on the signed-in surfaces are probes P1 to P4 (#242).
 
@@ -69,6 +81,7 @@ Slices (epic #97): Antigravity rules and style landed with #239, Antigravity ski
 ## Consequences
 
 - ADR 0010 Decision 1 ("flint serves Claude Code only") is superseded; its derivado argument holds, because targets use live pointers.
+- One clone location (Decision 8): a clone outside `~/flint` installs, with one warning per run, but every skill file path in shared text (the `web-research` validator and guard among them) misses it.
 - A product that the operator installs later is picked up by the next `./install.sh`.
 - Never run `agy plugin <sub> --help`: `agy` runs `<sub>` with `--help` as its argument (on 2026-12-07 `agy plugin uninstall --help` ran an uninstall). Use `agy help plugin`.
 - Runtime checks that need a signed-in product (probes P1 to P4 on #97) are operator work after the target slices merge. Tests cover the files only, with a fake `HOME` and no product binary; `agy plugin validate --json` runs only where `agy` is on `PATH`.
