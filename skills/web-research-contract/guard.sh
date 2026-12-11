@@ -1,6 +1,7 @@
 #!/bin/sh
 # guard.sh — PreToolUse Bash hook of agent web-research (agents/web-research.md
-# frontmatter). Rules: guard.py. Courtesy gate, not a security boundary.
+# frontmatter; in agy, run_command with FLINT_TARGET=antigravity, #271).
+# Rules: guard.py. Courtesy gate, not a security boundary.
 #
 # Invariants (docs/guides/hook-engineering.md):
 # - Exit 0 every path; verdict = PreToolUse JSON on stdout. A deny blocks the
@@ -13,7 +14,12 @@ set -u
 trap '' PIPE
 
 deny() {
-    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"WEB-RESEARCH GUARD ERROR: %s. Command not checked; report this to the user."}}\n' "$1" 2>/dev/null || :
+    why="WEB-RESEARCH GUARD ERROR: $1. Command not checked; report this to the user."
+    if [ "${FLINT_TARGET:-}" = antigravity ]; then   # agy's verdict shape (#271)
+        printf '{"decision":"deny","reason":"%s"}\n' "$why" 2>/dev/null || :
+    else
+        printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$why" 2>/dev/null || :
+    fi
     exit 0
 }
 

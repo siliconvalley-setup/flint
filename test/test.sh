@@ -201,6 +201,22 @@ printf 'not json' | sh "$G" | grep -q 'WEB-RESEARCH GUARD ERROR'; ck $? "18 guar
 sleep 2; grep -q '"deny"' "$FX/guard2.out"; ck $? "18 guard: verdict with stdin held open"; wait
 env -i PATH="$BIN" /bin/sh "$G" < /dev/null | grep -q 'not on PATH'; ck $? "18 guard: no python -> deny marker"
 bash -n "$G" && sh -n "$G"; ck $? "18 guard: bash/sh syntax"
+# agy subagent hook (#271): FLINT_TARGET=antigravity, agy payload in, agy verdict out.
+ga() {
+    "$PY" -c 'import json,sys; print(json.dumps({"hookEventName":"PreToolUse","toolCall":{"name":"run_command","args":{"CommandLine":sys.argv[1]}}}))' "$2" \
+        | FLINT_TARGET=antigravity sh "$G" > "$FX/guard.out" 2>/dev/null
+    "$PY" -c 'import json,sys; v=json.load(open(sys.argv[1])); assert set(v) <= {"decision","reason"}; print(v["decision"])' "$FX/guard.out" > "$FX/guard.v" 2>/dev/null
+    [ "$(cat "$FX/guard.v")" = "$1" ]; ck $? "18 guard agy $1: $3"
+}
+ga deny 'git push origin main' 'git'
+ga deny 'firecrawl search "x"' 'firecrawl CLI'
+ga allow 'rg -n x /tmp/wr-a/p-1.md' 'read under /tmp'
+# The command agy's subagent runs: the validator through agy's skill link (fake HOME).
+mkdir -p "$FX/agyhome/.gemini/config/skills"
+ln -sfn "$PWD/skills/web-research-contract" "$FX/agyhome/.gemini/config/skills/web-research-contract"
+HOME="$FX/agyhome" ga allow "python3 -I ~/.gemini/config/skills/web-research-contract/validate.py stamp /tmp/wr-a/result.json" 'validator via the agy skill link'
+printf 'not json' | FLINT_TARGET=antigravity sh "$G" | grep -q '^{"decision":"deny","reason":"WEB-RESEARCH GUARD ERROR'; ck $? "18 guard agy: bad payload -> deny marker"
+printf '{"tool_input":{"command":"ls"}}' | FLINT_TARGET=antigravity sh "$G" | grep -q '"deny"'; ck $? "18 guard agy: Claude payload -> deny marker"
 
 # 19: web-research validator suite (skills/web-research-contract/validate.py stamp|check).
 sh test/validate_test.sh > "$FX/validate.out" 2>&1; RC=$?

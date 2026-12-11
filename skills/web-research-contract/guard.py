@@ -4,7 +4,10 @@ saved by MCP `read` into the run dir.
 
 Called by guard.sh. Reads the hook payload from stdin, prints a deny verdict
 as PreToolUse JSON, or prints nothing (no decision). Exit 3 = payload not
-parsed: guard.sh turns it into a deny.
+parsed: guard.sh turns it into a deny. FLINT_TARGET=antigravity (set by the
+hook flint's installer writes for the agy subagent, #271): agy's payload
+(toolCall.args.CommandLine) and verdict ({"decision", "reason"}; no decision =
+"allow").
 
 Courtesy gate, not a security boundary (ADR 0005 amendment 2026-11-28): text
 patterns, no shell parser. The agent reads untrusted web text with Bash and no
@@ -19,6 +22,7 @@ import re
 import sys
 
 CAP = 65536
+AGY = os.environ.get('FLINT_TARGET') == 'antigravity'
 
 
 def payload():
@@ -135,23 +139,43 @@ RULES = [
 ]
 
 
-def main():
-    data = payload()
-    tool = data.get("tool_input") if isinstance(data, dict) else None
-    cmd = tool.get("command") if isinstance(tool, dict) else None
-    if not isinstance(cmd, str):
-        return 3
+def command(data):
+    """The command text of a Claude Code or (AGY) agy run_command payload."""
+    keys = ("toolCall", "args", "CommandLine") if AGY else ("tool_input", "command")
+    for key in keys:
+        data = data.get(key) if isinstance(data, dict) else None
+    return data
+
+
+def verdict(reason):
+    """reason None: no decision (Claude Code: no output)."""
+    if AGY:
+        return {"decision": "deny", "reason": reason} if reason else {"decision": "allow"}
+    return reason and {"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": reason,
+    }}
+
+
+def check(cmd):
+    """The deny reason for cmd, or None."""
     if validator_run(cmd) or saved_copy(cmd):
-        return 0
+        return None
     cmd = HEREDOC.sub(lambda m: m.group(0).split("\n", 1)[0], cmd)
     for pattern, why in RULES:
         if re.search(pattern, cmd, re.MULTILINE):
-            print(json.dumps({"hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": "web-research guard: " + why + TAIL,
-            }}))
-            return 0
+            return "web-research guard: " + why + TAIL
+    return None
+
+
+def main():
+    cmd = command(payload())
+    if not isinstance(cmd, str):
+        return 3
+    out = verdict(check(cmd))
+    if out:
+        print(json.dumps(out))
     return 0
 
 
