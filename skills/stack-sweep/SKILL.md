@@ -40,11 +40,11 @@ Completion: every dep has a `current → latest (jump type)` entry. Deps already
 
 For each dep with a delta, fetch release notes. Ordered preference:
 
-1. `agent-browser read` the GitHub releases page (`https://github.com/<owner>/<repo>/releases`) — most structured.
-2. `agent-browser read --raw` the raw CHANGELOG.md from repo (`https://raw.githubusercontent.com/<owner>/<repo>/main/CHANGELOG.md`).
+1. `agent-browser read` the GitHub releases page (`https://github.com/<owner>/<repo>/releases`) — most structured. The page cuts long notes at "Read more": read that release's full body with `gh api repos/<owner>/<repo>/releases/tags/<tag> --jq .body`, or use step 2.
+2. `agent-browser read --raw` the raw CHANGELOG.md from repo (`https://raw.githubusercontent.com/<owner>/<repo>/main/CHANGELOG.md`). Monorepo package: the file sits in its `repository.directory` (`…/main/<directory>/CHANGELOG.md`).
 3. Parse `repository.url` from registry JSON to find repo if not obvious.
 
-Read **every release between installed and latest** — not just the latest. Extract per-release:
+Read **every release between installed and latest** — not just the latest. Notes can understate the shipped code (satori 0.67.1: notes named only the playground; the dist changed box-shadow math). Exact-pinned dep, or notes that name no library change → read the published delta: `npm diff --diff=<pkg>@<installed> --diff=<pkg>@<latest> --diff-name-only`, then the changed dist files (a registry lookup like Phase 2, valid under any PM; pnpm has no `diff`). Extract per-release:
 
 - Breaking changes
 - Bug fixes
